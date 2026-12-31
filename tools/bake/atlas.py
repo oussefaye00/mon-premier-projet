@@ -228,5 +228,38 @@ for n, (k, t, bg, fg) in enumerate((("t_gare", "DAKAR", (244, 232, 206), (170, 7
                                     ("t_cathedrale", "SOUVENIR AFRICAIN", (248, 240, 218), (150, 104, 56)), ("t_sandaga", "SANDAGA", (190, 132, 84), (74, 40, 24)))):
     q = Image.new("RGB", (1024, 128), bg); f = _title_font(t, 960, 104); ImageDraw.Draw(q).text((512, 62), t, font=f, fill=fg, anchor="mm"); paste(k, q.resize((512, 64), Image.LANCZOS), (n % 4) * 512, 1600 + (n // 4) * 64)
 
+# ---------- portes ouvertes au joueur et intérieurs (ajoutés en bas de l'atlas, sans déplacer le reste) ----------
+y1 = 1728
+for i, (a, b, bg, c, c2, fn) in enumerate([("CHEZ TATA COUMBA", "Chambres • Café Touba", BLU, YEL, WHI, "Lobster"), ("MAÏMOUNA COUTURE", "Sur mesure • Broderie • Retouches", (122, 31, 61), YEL, WHI, "Shrikhand"),
+                                           ("GARGOTE DU RAIL", "Thiéboudienne du jour", YEL, RED, BLU, "Bangers"), ("BOUTIQUE SUNU KËR", "Épicerie du quartier", GRN, WHI, YEL, "LilitaOne")]):
+    im = Image.new("RGB", (512, 112), bg); d = ImageDraw.Draw(im)
+    for k in range(32):                                  # frise peinte
+        d.polygon([(k * 16, 0), (k * 16 + 16, 0), (k * 16 + 8, 11)], fill=[YEL, RED, WHI, TEA][k % 4]); d.polygon([(k * 16, 112), (k * 16 + 16, 112), (k * 16 + 8, 101)], fill=[RED, WHI, TEA, YEL][k % 4])
+    center(d, (24, 14, 488, 70), a, fn, c, (0, 0, 0), 66); center(d, (40, 73, 472, 98), b, "BarlowSC-SemiBold", c2, None, 28); paste(f"porte_s{i}", grime(im, .10, 70 + i), i * 512, y1)
+y1 += 112
+for i, (c0, c1, c2) in enumerate([((226, 214, 190), (150, 52, 40), (36, 70, 92)), ((214, 206, 186), (38, 92, 84), (204, 150, 52)), ((232, 226, 210), (60, 60, 66), (168, 74, 44))]):     # carreaux de ciment
+    im = Image.new("RGB", (192, 192), c0); d = ImageDraw.Draw(im); q = 96
+    for X in (0, 96):
+        for Y in (0, 96):
+            cx, cy = X + 48, Y + 48
+            d.polygon([(cx, cy - 40), (cx + 40, cy), (cx, cy + 40), (cx - 40, cy)], fill=c1); d.polygon([(cx, cy - 24), (cx + 24, cy), (cx, cy + 24), (cx - 24, cy)], fill=c0); d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=c2)
+            for sx in (0, 1):
+                for sy in (0, 1): d.pieslice([X + sx * 96 - 26, Y + sy * 96 - 26, X + sx * 96 + 26, Y + sy * 96 + 26], 0, 360, fill=c2)
+            d.rectangle([X, Y, X + 95, Y + 95], outline=tuple(int(v * .72) for v in c0))
+    paste(f"carreau{i}", grime(im, .16, 80 + i), i * 192, y1)
+def leaf(c, seed):
+    im = Image.new("RGB", (104, 208), c); d = ImageDraw.Draw(im); dk = tuple(int(v * .62) for v in c); lt = tuple(min(255, int(v * 1.22) + 8) for v in c)
+    for (a, b, e, f) in ((12, 12, 92, 74), (12, 86, 92, 132), (12, 144, 92, 196)): d.rectangle([a, b, e, f], outline=dk, width=3); d.rectangle([a + 6, b + 6, e - 6, f - 6], outline=lt, width=2)
+    d.ellipse([84, 104, 94, 114], fill=(210, 180, 90)); return grime(im, .20, seed)
+for i, c in enumerate([(36, 92, 158), (146, 44, 62), (206, 146, 40), (40, 120, 84)]): paste(f"vantail{i}", leaf(c, 90 + i), 576 + i * 104, y1)
+im = Image.new("RGB", (192, 192), (30, 44, 38)); d = ImageDraw.Draw(im); d.rectangle([3, 3, 188, 188], outline=(140, 98, 56), width=7)
+center(d, (20, 16, 172, 46), "MENU DU JOUR", "Bangers", YEL, None, 34)
+for k, (a, b) in enumerate((("Thiéboudienne", "1 000"), ("Yassa poulet", "1 000"), ("Mafé", "1 000"), ("Bissap", "100"), ("Café Touba", "100"))): f, _ = fit(d, a, "BarlowSC-SemiBold", 110, 24, 22); d.text((18, 56 + k * 25), a, font=f, fill=WHI); d.text((172, 56 + k * 25), b, font=f, fill=YEL, anchor="ra")
+paste("ardoise", im, 992, y1)
+im = Image.new("RGB", (144, 192), WHI); d = ImageDraw.Draw(im); d.rectangle([0, 0, 143, 78], fill=TEA); d.ellipse([88, 12, 124, 48], fill=YEL); d.polygon([(0, 78), (46, 34), (88, 78)], fill=(196, 150, 90)); d.polygon([(50, 78), (100, 48), (143, 78)], fill=(170, 122, 74)); d.rectangle([0, 78, 143, 100], fill=RED); center(d, (8, 80, 136, 98), "CALENDRIER", "ArchivoBlack", WHI, None, 20)
+for k in range(35): d.text((10 + (k % 7) * 18, 106 + (k // 7) * 16), str(k + 1) if k < 31 else "", font=font("BarlowSC-SemiBold", 14), fill=RED if k % 7 == 6 else BLK)
+paste("calendrier", im, 1184, y1)
+im = Image.new("RGB", (192, 112), (54, 46, 42)); d = ImageDraw.Draw(im); d.rectangle([4, 4, 187, 107], outline=(170, 130, 70), width=4); [d.line([(14, 18 + k * 9), (92, 18 + k * 9)], fill=(120, 92, 60), width=4) for k in range(9)]; d.rectangle([104, 18, 178, 48], fill=(236, 222, 170)); d.line([(138, 18), (138, 48)], fill=RED, width=3); d.ellipse([106, 58, 140, 92], fill=(210, 196, 160)); d.ellipse([146, 62, 176, 92], fill=(210, 196, 160)); paste("radio", im, 1328, y1)
+
 if __name__ == "__main__":
     img.save(f"{OUT}/props_atlas.png"); json.dump(dict(cells=CELLS, signs=groups), open(f"{OUT}/props_atlas.json", "w")); print("atlas", len(CELLS), "cases, y final", y0 + 128)

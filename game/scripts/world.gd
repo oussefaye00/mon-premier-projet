@@ -72,11 +72,43 @@ func set_level(l: int) -> void:
 func ground_y(p: Vector3, up := 1.4, down := 2.5) -> float:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, up, 0), p - Vector3(0, down, 0), 1)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty():                               # pile sur la jointure de deux dalles : on regarde juste à côté
+		q.from += Vector3(0.017, 0, 0.013)
+		q.to += Vector3(0.017, 0, 0.013)
+		h = get_world_3d().direct_space_state.intersect_ray(q)
 	return h.position.y if h else NAN
 
 
+## Distance entre l'axe d'une voie et la bordure du trottoir, à droite (le sol doit être chargé).
+func kerb(l: int, s: float) -> float:
+	var p := roads.at(l, s)
+	var d := roads.dir(l, s)
+	var right := Vector3(-d.z, 0, d.x)
+	var last := ground_y(p)
+	var o := 0.8
+	while o < 7.0 and not is_nan(last):            # la bordure monte sur trente centimètres
+		var y := ground_y(p + right * (o + 0.3))
+		if is_nan(y):
+			break
+		if y - last > 0.07:
+			return o + 0.1
+		last = ground_y(p + right * (o - 0.1))
+		o += 0.1
+	return 1.75
+
+
+## Place de stationnement contre le trottoir de droite : [position, orientation].
+func curbside(l: int, s: float, half_width: float) -> Array:
+	var d := roads.dir(l, s)
+	var p := roads.at(l, s) + Vector3(-d.z, 0, d.x) * (kerb(l, s) - half_width - 0.18)
+	var y := ground_y(p)
+	if not is_nan(y):
+		p.y = y
+	return [p, atan2(d.x, d.z)]
+
+
 func high_ground(p: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 120, p.z), Vector3(p.x, -20, p.z), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x + 0.0037, 120, p.z + 0.0023), Vector3(p.x + 0.0037, -20, p.z + 0.0023), 1)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	return h.position if h else p
 

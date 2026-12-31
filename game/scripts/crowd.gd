@@ -76,6 +76,8 @@ var near_d := 9.0
 var mid_d := 30.0
 var far_d := 95.0
 var ground: Callable                  # (Vector3) -> hauteur ou NAN
+var reserved := {}                    # places tenues par un personnage de l'histoire : jamais de vendeur anonyme
+var keep := {}                        # places gardées occupées (livraisons)
 signal startled(p: Ped)
 signal bumped(p: Ped)
 var _mm: Array[MultiMesh] = []
@@ -185,6 +187,10 @@ func _place(k: int, pos: Vector3, b: Basis) -> void:
 
 
 func _open(p: Place) -> bool:
+	if reserved.has(p.id):
+		return false
+	if keep.has(p.id):
+		return true
 	var h := fmod(float(p.id) * 0.6180339, 1.0)
 	match p.kind:
 		BENCH: return h < (0.55 if hour > 7.0 and hour < 22.5 else 0.05) and rain < 0.4
@@ -776,6 +782,45 @@ func facing(pos: Vector3, fwd: Vector3, reach := 2.3) -> Ped:
 			bd = g
 			best = d
 	return best
+
+
+## Fait apparaître quelqu'un à un endroit précis (client de taxi, visiteur perdu) ; il reste tant qu'on ne le libère pas.
+func stand(pos: Vector3, yaw: float, clip: String) -> Ped:
+	var d := Ped.new()
+	_look(d, rng)
+	d.pos = pos
+	d.y = pos.y
+	d.yaw = yaw
+	d.home = Transform3D(Basis(Vector3.UP, yaw), pos)
+	d.rest = clip if data.clips.has(clip) else "idle"
+	d.mode = STAY
+	d.place = Place.new()            # rattaché à un lieu fictif : jamais recyclé par la circulation des passants
+	_play(d, d.rest, true)
+	peds.append(d)
+	return d
+
+
+## Il reprend sa route comme n'importe quel passant.
+func release(d: Ped) -> void:
+	if d == null or d.dead:
+		return
+	var n := roads.nearest_link(d.pos, 25.0, 0)
+	d.place = null
+	d.face = Vector3.INF
+	if n[0] < 0:
+		d.dead = true
+		return
+	d.link = n[0]
+	d.s = n[1]
+	d.dir = 1
+	d.mode = WALK
+	d.gait = "walk"
+	_choose(d)
+
+
+func vanish(d: Ped) -> void:
+	if d:
+		_drop(d)
 
 
 func answer(d: Ped, at: Vector3, text: String, time := 3.2) -> void:

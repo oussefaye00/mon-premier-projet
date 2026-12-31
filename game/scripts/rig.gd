@@ -54,8 +54,8 @@ func follow(m: int) -> void:
 
 
 ## Plan rapproché de deux personnes qui parlent.
-func talk(a: Vector3, b: Vector3, side := 1.0) -> void:
-	_talk = {a = a, b = b, side = side}
+func talk(a: Vector3, b: Vector3, side := 1.0, height := 1.42) -> void:
+	_talk = {a = a, b = b, side = side, h = height}
 	follow(TALK)
 
 
@@ -176,6 +176,6 @@ func _dialog() -> Transform3D:
 	var r := d.cross(Vector3.UP) * float(_talk.side)
 	var o := a - d * 0.72 + r * 0.62 + Vector3(0, 1.58, 0)
 	o = _reach(a + Vector3(0, 1.5, 0), o)
-	var look := b + Vector3(0, 1.42, 0) - r * 0.12
+	var look := b + Vector3(0, float(_talk.h), 0) - r * 0.12
 	_fov = 44.0
 	return Transform3D(Basis.looking_at(look - o, Vector3.UP), o)

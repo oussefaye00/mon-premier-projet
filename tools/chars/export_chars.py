@@ -26,7 +26,7 @@ CLIPS = {
     "interact": (G_, "interact", dict(loop=False)), "pickup": (G_, "pickup-table", dict(loop=False)), "drink": (G_, "consume", dict(loop=False)), "air": (G_, "jump-air", dict(fix=False, b=.5)), "land": (G_, "jump-land", dict(loop=False, fix=False, a=.12, b=.75)),
     "walk": (W, "walk-relaxed", dict(lam=1.08)), "walk_m": (W, "ual:Walk_Loop", {}), "walk_f": (W, "walk-female", {}), "walk_d": (W, "ual:Walk_Formal_Loop", dict(lam=.9)), "walk_txt": (W, "texting-walk", dict(lam=1.1)), "jog": (W, "ual:Jog_Fwd_Loop", dict(lam=.56)), "sprint": (W, "sprint", dict(lam=.70)), "jog_f": (W, "run-female", {}),
 }
-SETS = {"hero": ["idle", "walk", "jog", "sprint", "air", "land", "talk", "listen", "phone", "greet", "sit", "drive", "interact", "pickup", "drink", "clap"], "nom": ["idle", "listen", "talk", "idle2", "walk", "greet", "sit", "sit_talk", "phone", "drive"], "foule": ["idle", "idle2", "listen", "talk", "phone", "clap", "sit", "sit_talk", "hammer", "walk", "walk_m", "walk_f", "walk_d", "walk_txt", "jog", "jog_f"]}
+SETS = {"hero": ["idle", "walk", "jog", "sprint", "air", "land", "talk", "listen", "phone", "greet", "sit", "drive", "interact", "pickup", "drink", "clap"], "nom": ["idle", "listen", "talk", "idle2", "walk", "greet", "sit", "sit_talk", "phone", "drive"], "foule": ["idle", "idle2", "listen", "talk", "phone", "clap", "greet", "sit", "sit_talk", "hammer", "walk", "walk_m", "walk_f", "walk_d", "walk_txt", "jog", "jog_f"]}
 
 
 def simplify(v, n, uv, ao, tri, goal, lock=None, prune=True):
