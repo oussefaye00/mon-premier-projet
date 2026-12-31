@@ -1,11 +1,12 @@
 """Garde-robe : vêtements dakarois drapés sur le corps, en maillages légers. Chaque pièce porte ses poids d'os."""
+import functools
 import numpy as np
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree, ConvexHull
-from human import Human, base, region
+from human import Human, base, region, target
 
 # matières lues par le shader des personnages
-SKIN, TOP, BOT, SHOE, HAIR, HEADW, EYE, TRIM, SOLE = range(9)
+SKIN, TOP, BOT, SHOE, HAIR, HEADW, EYE, TRIM, SOLE, PHONE, BASIN = range(11)
 FING = [f"{f}_0{i}_{s}" for s in "lr" for f in ("index", "middle", "pinky", "ring", "thumb") for i in (1, 2, 3)]
 BONES = ["Root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [f"{b}_{s}" for s in "lr" for b in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball")] + FING
 
@@ -18,12 +19,42 @@ def sm(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t
 class Part:
     def __init__(s, v, tri, uv, mat, W, ao=None, n=None):
         s.v = np.asarray(v, float); s.tri = np.asarray(tri, int).reshape(-1, 3); s.uv = np.asarray(uv, float); k = len(s.v)
-        s.mat = np.broadcast_to(np.asarray(mat), (k,)).copy(); s.W = W; s.ao = np.ones(k) if ao is None else np.broadcast_to(np.asarray(ao, float), (k,)).copy(); s.n = n if n is not None else s.normals()
+        s.mat = np.broadcast_to(np.asarray(mat), (k,)).copy(); s.W = W; s.ao = np.ones(k) if ao is None else np.broadcast_to(np.asarray(ao, float), (k,)).copy(); s.n = n if n is not None else s.normals(); s.src = None; s.D = None
 
     def normals(s):
         c = np.cross(s.v[s.tri[:, 1]] - s.v[s.tri[:, 0]], s.v[s.tri[:, 2]] - s.v[s.tri[:, 0]]); key = np.unique(np.round(s.v, 5), axis=0, return_inverse=True)[1].ravel(); a = np.zeros((key.max() + 1, 3))
         for i in range(3): np.add.at(a, key[s.tri[:, i]], c)
         return nrm(a[key])
+
+
+def clip(p, f):
+    """Coupe net une pièce le long de f = 0 (garde f >= 0) : ourlets, encolures, naissance des cheveux."""
+    t = p.tri; sg = f[t] >= 0; n = sg.sum(1); out = [t[n == 3]]; add = []; base_n = len(p.v); memo = {}
+
+    def cut(i, j):
+        u = f[i] / (f[i] - f[j])
+        if u < .06: return i
+        if u > .94: return j
+        k = (i, j) if i < j else (j, i)
+        if k not in memo: memo[k] = base_n + len(add); add.append((i, j, u))
+        return memo[k]
+    for a, b in zip(t[(n == 1) | (n == 2)], sg[(n == 1) | (n == 2)]):
+        if b.sum() == 1:
+            r = int(np.argmax(b)); i, j, k = a[r], a[(r + 1) % 3], a[(r + 2) % 3]; q = [[i, cut(i, j), cut(i, k)]]
+        else:
+            r = int(np.argmin(b)); k, i, j = a[r], a[(r + 1) % 3], a[(r + 2) % 3]; x, y = cut(j, k), cut(i, k); q = [[i, j, x], [i, x, y]]
+        out += [[z] for z in q if len(set(z)) == 3]
+    T = np.concatenate([np.asarray(o, int).reshape(-1, 3) for o in out]); g = lambda a: a
+    if add:
+        i, j, u = (np.array(x) for x in zip(*add)); g = lambda a: np.concatenate([a, a[i] + (a[j] - a[i]) * u.reshape((-1,) + (1,) * (a.ndim - 1))])
+    m = np.concatenate([p.mat, p.mat[i]]) if add else p.mat; use, inv = np.unique(T, return_inverse=True)
+    r = Part(g(p.v)[use], inv.reshape(-1, 3), g(p.uv)[use], m[use], g(p.W)[use], g(p.ao)[use], nrm(g(p.n)[use]))
+    r.src = None if p.src is None else [(p.src[a] if a < base_n else None) for a in use]; r.D = None if p.D is None else g(p.D)[use]; r.G = None if getattr(p, "G", None) is None else g(p.G)[use]; return r
+
+
+def cat(L):
+    """Réunit des morceaux d'une même matière sans toucher aux normales."""
+    L = [p for p in L if len(p.tri)]; o = np.cumsum([0] + [len(p.v) for p in L]); c = lambda k: np.concatenate([getattr(p, k) for p in L]); return Part(c("v"), np.concatenate([p.tri + a for p, a in zip(L, o)]), c("uv"), c("mat"), c("W"), c("ao"), c("n"))
 
 
 class Dresser:
@@ -47,16 +78,24 @@ class Dresser:
             else: m = r < best[2]; best = [np.where(m, tc + i, best[0]), np.where(m[:, None], q, best[1]), np.where(m, r, best[2])]
         return best
 
+    def hull(s, i, ys, cz, nt=72, h=.024):
+        """Rayon de l'enveloppe convexe des sommets i, par hauteur et par direction : un tissu tendu autour."""
+        p = s.h.v[i]; R = np.zeros((len(ys), nt)); th = np.arange(nt) / nt * 2 * np.pi; d = np.stack([np.sin(th), np.cos(th)], 1)
+        for k, y in enumerate(ys):
+            q = p[np.abs(p[:, 1] - y) < h][:, [0, 2]] - [0, cz[k]]
+            if len(q) < 4: R[k] = R[k - 1]; continue
+            hq = q[ConvexHull(q).vertices]; hq = hq[np.argsort(np.arctan2(hq[:, 0], hq[:, 1]))]; e0, e1 = hq, np.roll(hq, -1, 0); g = e1 - e0
+            for j in range(nt):
+                den = d[j, 0] * g[:, 1] - d[j, 1] * g[:, 0]; den = np.where(np.abs(den) < 1e-9, 1e9, den); t = (e0[:, 0] * g[:, 1] - e0[:, 1] * g[:, 0]) / den; u = (e0[:, 0] * d[j, 1] - e0[:, 1] * d[j, 0]) / den; ok = (t > 0) & (u >= -1e-6) & (u <= 1 + 1e-6); R[k, j] = t[ok].max() if ok.any() else R[k, j - 1]
+        return R
+
     def torso_r(s):
         """Rayon du buste par direction et par hauteur, puis enveloppe tendue autour des jambes."""
-        i = np.unique(s.F[s.G["helper-tights"]][:, :, 0]); i = i[(s.arm["l"][i] + s.arm["r"][i]) < .35]; s.ti = i; p = s.h.v[i]; s.ys = np.arange(.02, s.J["neck_01"][1] + .03, .02); s.nt = 72; s.cz = np.interp(s.ys, [.0, s.J["pelvis"][1], s.J["spine_03"][1], s.J["neck_01"][1]], [s.J["foot_l"][2] + .03, s.J["pelvis"][2], s.J["spine_03"][2] + .02, s.J["neck_01"][2]]); R = np.zeros((len(s.ys), s.nt)); th = np.arange(s.nt) / s.nt * 2 * np.pi
-        for k, y in enumerate(s.ys):
-            q = p[np.abs(p[:, 1] - y) < .024][:, [0, 2]] - [0, s.cz[k]]
-            if len(q) < 4: R[k] = R[k - 1]; continue
-            hq = q[ConvexHull(q).vertices]; a = np.arctan2(hq[:, 0], hq[:, 1]); o = np.argsort(a); hq = hq[o]; d = np.stack([np.sin(th), np.cos(th)], 1)
-            for j in range(s.nt):          # intersection rayon / polygone convexe
-                e0, e1 = hq, np.roll(hq, -1, 0); den = d[j, 0] * (e1 - e0)[:, 1] - d[j, 1] * (e1 - e0)[:, 0]; t = (e0[:, 0] * (e1 - e0)[:, 1] - e0[:, 1] * (e1 - e0)[:, 0]) / np.where(np.abs(den) < 1e-9, 1e9, den); u = (e0[:, 0] * d[j, 1] - e0[:, 1] * d[j, 0]) / np.where(np.abs(den) < 1e-9, 1e9, den); ok = (t > 0) & (u >= -1e-6) & (u <= 1 + 1e-6); R[k, j] = t[ok].max() if ok.any() else R[k, j - 1]
-        s.R = nd.gaussian_filter(R, (.8, 1.0), mode=("nearest", "wrap"))
+        s.ti0 = np.unique(s.F[s.G["helper-tights"]][:, :, 0]); i = s.ti0[(s.arm["l"][s.ti0] + s.arm["r"][s.ti0]) < .35]; s.ti = i; s.nt = 72; s.ys = np.arange(.02, s.J["neck_01"][1] + .03, .02); s.cz = np.interp(s.ys, [.0, s.J["pelvis"][1], s.J["spine_03"][1], s.J["neck_01"][1]], [s.J["foot_l"][2] + .03, s.J["pelvis"][2], s.J["spine_03"][2] + .02, s.J["neck_01"][2]]); s.R = nd.gaussian_filter(s.hull(i, s.ys, s.cz), (.8, 1.0), mode=("nearest", "wrap"))
+
+    def sheet(s, ys, cz, R, mat, src, uvk=.20, f=None, ao=None):
+        """Nappe de révolution libre : une ligne par hauteur ys, rayon R[ligne, angle]."""
+        nt = R.shape[1]; w = nt + 1; th = np.arange(w) / nt * 2 * np.pi; E = np.concatenate([R, R[:, :1]], 1); V = np.stack([np.sin(th) * E, np.repeat(ys[:, None], w, 1), cz[:, None] + np.cos(th) * E], 2).reshape(-1, 3); q = np.array([[k * w + i, k * w + i + 1, (k + 1) * w + i + 1, (k + 1) * w + i] for k in range(len(ys) - 1) for i in range(nt)]); t = np.concatenate([q[:, [0, 2, 1]], q[:, [0, 3, 2]]]); W = nd.gaussian_filter(s.near_w(V, src).reshape(len(ys), w, -1), (1.0, 1.2, 0), mode=("nearest", "wrap", "nearest")); W[:, -1] = W[:, 0]; W = W.reshape(len(V), -1); W /= W.sum(1, keepdims=True); U = np.stack([np.tile(th * uvk, len(ys)), -V[:, 1]], 1); P = Part(V, t, U, mat, W, ao); return P if f is None else clip(P, f(V))
 
     def rad(s, R, th, y):
         th, y = np.broadcast_arrays(np.asarray(th, float), np.asarray(y, float)); k = np.clip(np.interp(y, s.ys, np.arange(len(s.ys))), 0, len(s.ys) - 1.001)
@@ -69,28 +108,42 @@ class Dresser:
         return R
 
     # ---------- pièces ----------
-    def pick(s, g, keep):
-        """Quadrilatères du groupe g dont tous les sommets vérifient keep."""
-        f = s.F[s.G[g]]; return f[keep[f[:, :, 0]].all(1)]
+    def piece(s, grp, P, mat, f, uvs, cls=None, ao=None, morph=None, seams=None):
+        """Morceau du maillage de référence, coupé à f >= 0. uvs : [(uv, période)], cls : jeu d'uv par sommet.
+        seams : un champ par jeu d'uv (couture nette entre le tronc et les membres)."""
+        q = s.F[s.G[grp]][:, :, 0]; q = q[(f[q] > 0).any(1)]; t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; t = t[(f[t] > 0).any(1)]
+        if seams is not None:
+            N = Part(P, t, np.zeros((len(P), 2)), mat, s.W).n; L = []
+            for (u, per), g in zip(uvs, seams):
+                tk = t[(g[t] > 0).any(1)]; x = u[tk, 0]; sh = (x < x.max(1, keepdims=True) - per / 2) & (per > 0); k, inv = np.unique((tk * 2 + sh).ravel(), return_inverse=True); i = k // 2; uv = u[i].copy(); uv[:, 0] += (k % 2) * per
+                r = Part(P[i], inv.reshape(-1, 3), uv, mat, s.W[i], None if ao is None else ao[i], N[i]); r.G = g[i][:, None]; r = clip(r, f[i]); L.append(clip(r, r.G[:, 0]))
+            return cat(L)
+        c = np.zeros(len(t), int) if cls is None else np.median(cls[t], 1).astype(int); U = np.stack([u for u, _ in uvs]); per = np.array([k for _, k in uvs]); u = U[c[:, None], t, 0]; sh = (per[c] > 0)[:, None] & (u < u.max(1, keepdims=True) - np.maximum(per[c], 1e-9)[:, None] / 2)
+        key = (t * 8 + c[:, None] * 2 + sh).ravel(); k, inv = np.unique(key, return_inverse=True); i, cc, ss = k // 8, (k % 8) // 2, k % 2; uv = U[cc, i].copy(); uv[:, 0] += ss * per[cc]
+        r = Part(P[i], inv.reshape(-1, 3), uv, mat, s.W[i], None if ao is None else ao[i]); r.D = None if morph is None else morph[:, i].transpose(1, 0, 2); return clip(r, f[i])
 
-    def piece(s, f, P, mat, uv=None, ao=None):
-        i, inv = np.unique(f[:, :, 0], return_inverse=True); q = inv.reshape(-1, 4); t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
-        return Part(P[i], t, uv[i] if uv is not None else np.zeros((len(i), 2)), mat, s.W[i], None if ao is None else ao[i])
-
-    def cyl_uv(s, axis_y=True):
-        v = s.h.v; return np.stack([np.arctan2(v[:, 0], v[:, 2]) * .17, -v[:, 1]], 1)
+    def cyl_uv(s):
+        v = s.h.v; cz = np.interp(v[:, 1], s.ys, s.cz); return np.stack([np.arctan2(v[:, 0], v[:, 2] - cz) * .17, -v[:, 1]], 1), 2 * np.pi * .17
 
     def limb_uv(s, t, L=.30, r=.05):
-        q, c = t[1], s.h.v - t[1]; return np.stack([np.arctan2(c[:, 0], c[:, 2]) * r, t[0] * L], 1)
+        c = s.h.v - t[1]; return np.stack([np.arctan2(c[:, 0], c[:, 2]) * r, t[0] * L], 1), 2 * np.pi * r
 
-    def top(s, sleeve=.75, hem=.0, off=.012, flare=-.12, sk=1.25, neck=.0, mat=TOP, collar=False, sdrop=0.0):
-        """Haut : t-shirt (sleeve .75), chemise (1.85), avec corps qui tombe droit."""
-        v = s.h.v; P = v.copy(); n = s.gn("helper-tights"); y_arm = s.J["upperarm_l"][1] - .13; hem_y = s.J["pelvis"][1] - .02 + hem; ny = s.J["neck_01"][1] + .012 + neck
-        am = np.maximum(s.arm["l"], s.arm["r"]); P = v + n * off; R = s.drape(y_arm + .05, off, flare); cz = np.interp(v[:, 1], s.ys, s.cz); th = np.arctan2(v[:, 0], v[:, 2] - cz); r = np.hypot(v[:, 0], v[:, 2] - cz); rr = np.maximum(s.rad(R, th, v[:, 1]), r + off * .6); hang = sm(y_arm + .06, y_arm - .02, v[:, 1]) * (am < .3); P[:, 0] = lerp(P[:, 0], np.sin(th) * rr, hang); P[:, 2] = lerp(P[:, 2], cz + np.cos(th) * rr, hang); uv = s.cyl_uv()
+    def sides(s, w):
+        """0 tronc, 1 gauche, 2 droite."""
+        return np.where(w["l"] > .5, 1, np.where(w["r"] > .5, 2, 0))
+
+    def neck_plane(s, drop=0.0, k=.62):
+        """Encolure : plan incliné autour du cou (positif en dessous)."""
+        c = s.J["neck_01"]; return (c[1] + .012 - drop) - k * (s.h.v[:, 2] - c[2]) - s.h.v[:, 1]
+
+    def top(s, sleeve=.75, hem=.0, off=.012, flare=-.12, sk=1.25, neck=.0, mat=TOP, vee=0.0, sdrop=0.0):
+        """Haut : t-shirt (sleeve .75), chemise (1.85), avec un corps qui tombe droit."""
+        v = s.h.v; n = s.gn("helper-tights"); y_arm = s.J["upperarm_l"][1] - .13; hem_y = s.J["pelvis"][1] - .02 + hem; am = np.maximum(s.arm["l"], s.arm["r"]); low = sm(s.J["spine_01"][1] + .04, s.J["pelvis"][1] - .02, v[:, 1]); P = v + n * (off + .012 * low)[:, None]; R = s.drape(y_arm + .05, off, flare); cz = np.interp(v[:, 1], s.ys, s.cz); th = np.arctan2(v[:, 0], v[:, 2] - cz); r = np.hypot(v[:, 0], v[:, 2] - cz); rr = np.maximum(s.rad(R, th, v[:, 1]), r + off * .6) + .012 * low; hang = sm(y_arm + .06, y_arm - .02, v[:, 1]) * (am < .3); P[:, 0] = lerp(P[:, 0], np.sin(th) * rr, hang); P[:, 2] = lerp(P[:, 2], cz + np.cos(th) * rr, hang); uvs = [s.cyl_uv()]
         for q in "lr":
-            t, ax, rd = s.t_arm[q]; m = s.arm[q] * sm(.05, .45, t); d = nrm(v - ax); R2 = np.maximum(rd * sk, rd + off); P = P * (1 - m[:, None]) + (ax + d * R2[:, None]) * m[:, None]; P[:, 1] -= m * sdrop * np.clip(t, 0, 2) / 2 * np.clip(-d[:, 1] + .3, 0, 1); u = s.limb_uv(s.t_arm[q]); uv = np.where((s.arm[q] > .5)[:, None], u, uv)
-        keep = (s.leg["l"] + s.leg["r"] < .999) & (v[:, 1] > hem_y) & (v[:, 1] < ny + .03 * np.abs(v[:, 0]) / .1) & (np.where(s.arm["l"] > .5, s.t_arm["l"][0], np.where(s.arm["r"] > .5, s.t_arm["r"][0], 0)) < sleeve)
-        ao = lerp(1, .74, sm(.10, -.02, np.abs(v[:, 1] - y_arm)) * (am > .1) * (np.abs(v[:, 0]) > .1)); return s.piece(s.pick("helper-tights", keep), P, mat, uv, ao)
+            t, ax, rd = s.t_arm[q]; m = s.arm[q] * sm(.05, .45, t); d = nrm(v - ax); R2 = np.maximum(rd * sk, rd + off); P = P * (1 - m[:, None]) + (ax + d * R2[:, None]) * m[:, None]; P[:, 1] -= m * sdrop * np.clip(t, 0, 2) / 2 * np.clip(-d[:, 1] + .3, 0, 1); uvs.append(s.limb_uv(s.t_arm[q]))
+        c = s.sides(s.arm); tt = np.where(c == 1, s.t_arm["l"][0], np.where(c == 2, s.t_arm["r"][0], -9)); f = np.minimum(np.minimum(P[:, 1] - hem_y, (sleeve - tt) * .27), s.neck_plane(-neck))
+        if vee: f = np.minimum(f, np.where(v[:, 2] > s.J["neck_01"][2], np.abs(v[:, 0]) - (P[:, 1] - (s.J["neck_01"][1] - .045 - vee)) * .45, 1))
+        ao = lerp(1, .74, sm(.10, -.02, np.abs(v[:, 1] - y_arm)) * (am > .1) * (np.abs(v[:, 0]) > .1)); return s.piece("helper-tights", P, mat, np.where(s.leg["l"] + s.leg["r"] > .999, np.minimum(f, P[:, 1] - hem_y), f), uvs, c, ao, None, [.5 - am, s.arm["l"] - .5, s.arm["r"] - .5])
 
     def gn(s, g):
         if not hasattr(s, "_gn"): s._gn = {}
@@ -100,11 +153,11 @@ class Dresser:
             s._gn[g] = nrm(a)
         return s._gn[g]
 
-    def trousers(s, length=1.9, off=.012, wide=1.0, waist=.06, mat=BOT):
-        v = s.h.v; n = s.gn("helper-tights"); P = v + n * off; uv = s.cyl_uv()
+    def trousers(s, length=1.9, off=.012, wide=1.0, waist=.05, mat=BOT):
+        v = s.h.v; n = s.gn("helper-tights"); P = v + n * off; uvs = [s.cyl_uv()]
         for q in "lr":
-            t, ax, rd = s.t_leg[q]; m = sm(.45, .95, s.leg[q]) * sm(.12, .42, t); d = nrm(v - ax); ref = np.percentile(rd[(s.leg[q] > .9) & (np.abs(t - .55) < .06) & np.isin(np.arange(len(v)), s.ti)], 60) if True else .08; R2 = np.maximum(rd + off, (ref + off) * np.interp(t, [0, .5, 1, 2], [1, 1, .84, .74]) * wide); P = P * (1 - m[:, None]) + (ax + d * R2[:, None]) * m[:, None]; u = s.limb_uv(s.t_leg[q], .45, .08); uv = np.where((s.leg[q] > .5)[:, None], u, uv)
-        lt = np.where(s.leg["l"] > s.leg["r"], s.t_leg["l"][0], s.t_leg["r"][0]); keep = (v[:, 1] < s.J["pelvis"][1] + waist) & (np.where(s.leg["l"] + s.leg["r"] > .5, lt, 0) < length) & (s.arm["l"] + s.arm["r"] < .3); ao = lerp(1, .7, sm(.10, 0, np.abs(v[:, 0])) * (s.leg["l"] + s.leg["r"] > .4) * (v[:, 1] < s.J["pelvis"][1] - .05)); return s.piece(s.pick("helper-tights", keep), P, mat, uv, ao)
+            t, ax, rd = s.t_leg[q]; m = sm(.45, .95, s.leg[q]) * sm(.12, .42, t); d = nrm(v - ax); ref = np.percentile(rd[(s.leg[q] > .9) & (np.abs(t - .55) < .06) & np.isin(np.arange(len(v)), s.ti)], 60); R2 = np.maximum(rd + off, (ref + off) * np.interp(t, [0, .5, 1, 2], [1, 1, .84, .74]) * wide); P = P * (1 - m[:, None]) + (ax + d * R2[:, None]) * m[:, None]; uvs.append(s.limb_uv(s.t_leg[q], .45, .08))
+        c = s.sides(s.leg); lt = np.where(c == 1, s.t_leg["l"][0], np.where(c == 2, s.t_leg["r"][0], -9)); f = np.minimum(np.minimum(s.J["pelvis"][1] + waist - v[:, 1], (length - lt) * .42), np.where(s.arm["l"] + s.arm["r"] < .3, 1, -1)); ao = lerp(1, .7, sm(.10, 0, np.abs(v[:, 0])) * (s.leg["l"] + s.leg["r"] > .4) * (v[:, 1] < s.J["pelvis"][1] - .05)); return s.piece("helper-tights", P, mat, f, uvs, c, ao, None, [.5 - np.maximum(s.leg["l"], s.leg["r"]), s.leg["l"] - .5, s.leg["r"] - .5])
 
     def robe(s, y0, y1, off=.02, flare=.12, folds=9, amp=.10, nt=40, rows=14, mat=TOP, seed=1, start=None):
         """Longue pièce drapée autour du corps (boubou, robe, pagne), avec plis qui se creusent vers le bas."""
@@ -127,51 +180,74 @@ class Dresser:
         return P
 
     # ---------- peau ----------
-    def skin(s, arms_from=.7, legs_from=None, neck_v=.07):
-        v = s.h.v; ta = np.where(s.arm["l"] > .5, s.t_arm["l"][0], np.where(s.arm["r"] > .5, s.t_arm["r"][0], -1)); tl = np.where(s.leg["l"] > .5, s.t_leg["l"][0], np.where(s.leg["r"] > .5, s.t_leg["r"][0], -1)); ny = s.J["neck_01"][1] - neck_v
-        a = (s.headw > .4) | ((v[:, 1] > ny) & (np.abs(v[:, 0]) < .13)); b = ta > arms_from - .12; c = (tl > legs_from) if legs_from is not None else np.zeros(len(v), bool)
-        hd = s.piece(s.pick("body", a), v, SKIN, s.head_uv(v)); L = [hd]
-        for m in (b, c):
-            if m.any(): L.append(s.piece(s.pick("body", m), v, SKIN, np.tile([.5, .985], (len(v), 1)), s.palm(m)))
-        return L
+    def skin(s, arms_from=.7, legs_from=None, neck_v=.035):
+        """Peau visible, d'un seul tenant : tête et cou, bras à partir de arms_from, jambes à partir de legs_from."""
+        v = s.h.v; ca, cl = s.sides(s.arm), s.sides(s.leg); ta = np.where(ca == 1, s.t_arm["l"][0], s.t_arm["r"][0]); tl = np.where(cl == 1, s.t_leg["l"][0], s.t_leg["r"][0]); f = np.where(ca > 0, (ta - arms_from + .10) * .27, np.where(cl > 0, -1.0 if legs_from is None else (tl - (legs_from or 0)) * .42, -s.neck_plane(neck_v)))
+        return [s.piece("body", v, SKIN, f, [(s.head_uv(), 1.0), (np.tile([.5, .992], (len(v), 1)), 0.0)], ((ca + cl) > 0).astype(int), s.palm(), s.morphs())]
 
-    def palm(s, m):
+    def morphs(s):
+        """Clignement, bouche ouverte, sourire : déplacements pour animer le visage."""
+        D = np.zeros((3, len(s.h.v), 3)); e = "expression/units/african/"
+        for k, l in enumerate(((("eye-left-closure", 1), ("eye-right-closure", 1)), (("mouth-open", .55), ("mouth-parling", .5)), (("mouth-corner-puller", .75), ("mouth-elevation", .15)))):
+            for n, w in l: i, d = target(e + n); np.add.at(D[k], i, d * w / 10)
+        return D
+
+    def palm(s):
         """Paumes et plantes plus claires, codées par une valeur > 1 (le shader les éclaircit)."""
         n = s.gn("body"); p = np.ones(len(s.h.v))
         for q in "lr":
             hd = s.W[:, [s.ix[f"hand_{q}"]] + [s.ix[b] for b in FING if b.endswith("_" + q)]].sum(1); ax = nrm(s.J[f"hand_{q}"] - s.J[f"lowerarm_{q}"]); k = n @ nrm(np.cross(ax, [0, 0, 1.0]) * (1 if q == "l" else -1)); p = np.where((hd > .5) & (k < -.15), 1.25, p); ft = s.W[:, [s.ix[f"foot_{q}"], s.ix[f"ball_{q}"]]].sum(1); p = np.where((ft > .5) & (n[:, 1] < -.6), 1.25, p)
         return p
 
-    def head_uv(s, v):
-        """Projection cylindrique resserrée sur le visage."""
-        c = s.J["head"]; x, z = v[:, 0], v[:, 2] - (c[2] + .015); a = np.arctan2(x, z) / np.pi; u = .5 + .5 * np.sign(a) * np.abs(a) ** .62; y0 = s.J["neck_01"][1] - .09; return np.stack([u, 1 - np.clip((v[:, 1] - y0) / (s.top_y + .004 - y0), 0, 1) * .97], 1)
+    @staticmethod
+    @functools.lru_cache(None)
+    def head_uv():
+        """Projection cylindrique resserrée sur le visage, calculée une fois : la même texture va à tous."""
+        h = Human(); v = h.v; c = h.bones["head"][0]; top = v[np.unique(base()[2][base()[3]["body"]][:, :, 0]), 1].max(); a = np.arctan2(v[:, 0], v[:, 2] - c[2] - .015) / np.pi; y0 = h.bones["neck_01"][0][1] - .09; return np.stack([.5 + .5 * np.sign(a) * np.abs(a) ** .62, 1 - np.clip((v[:, 1] - y0) / (top + .004 - y0), 0, 1) * .97], 1)
 
     def eyes(s):
         L = []
         for q in "lr":
-            f = s.F[s.G[f"helper-{q}-eye"]]; c = (s.eye[q].min(0) + s.eye[q].max(0)) / 2; R = np.ptp(s.eye[q][:, 1]) / 2; v = s.h.v; d = nrm(v - c); f = f[(d[f[:, :, 0], 2] > .05).all(1)]; g = np.array([-.03 if q == "l" else .03, -.02, 1.0]); g /= np.linalg.norm(g); e = np.cross([0, 1, 0], g); uv = np.stack([d @ nrm(e), d[:, 1] - g[1]], 1); L.append(s.piece(f, v, EYE, uv))
+            c = (s.eye[q].min(0) + s.eye[q].max(0)) / 2; R = np.ptp(s.eye[q][:, 1]) / 2; v = s.h.v; d = nrm(v - c); g = np.array([-.03 if q == "l" else .03, -.02, 1.0]); g /= np.linalg.norm(g); e = np.cross([0, 1, 0], g); uv = np.stack([d @ nrm(e), d[:, 1] - g[1]], 1); L.append(s.piece(f"helper-{q}-eye", v, EYE, d[:, 2] - .05, [(uv, 0.0)]))
         return L
 
     def hairline(s, a):
         a = np.degrees(np.abs(a)); y = s.top_y; k = (s.top_y - s.J["head"][1]) / .175; return y - k * np.interp(a, [0, 25, 48, 62, 78, 100, 125, 150, 180], [.040, .041, .048, .070, .096, .100, .135, .160, .168])
 
-    def scalp(s, off, mat=HAIR, down=0.0, puff=None, inner=0.0):
+    @staticmethod
+    @functools.lru_cache(None)
+    def ears():
+        e = np.zeros(len(base()[0]))
+        for q in "lr": e = np.maximum(e, region(f"ears/{q}-ear-scale-incr"))
+        return e
+
+    def scalp(s, off, mat=HAIR, down=0.0, puff=None, over_ears=False):
         """Coiffe obtenue en soulevant le cuir chevelu : cheveux courts, foulard, bonnet."""
-        v = s.h.v; c = s.J["head"]; a = np.arctan2(v[:, 0], v[:, 2] - c[2] - .015); ear = np.zeros(len(v)); [np.maximum(ear, region(f"ears/{q}-ear-scale-incr"), out=ear) for q in "lr"]; keep = (s.headw > .5) & (v[:, 1] > s.hairline(a) - down) & (ear < .02 if off < .012 else ear < 2); n = s.gn("body"); o = np.full(len(v), off) if puff is None else off + puff(v - c, a); edge = sm(0, .02, v[:, 1] - (s.hairline(a) - down)); P = v + n * (o * lerp(.35, 1, edge))[:, None]; return s.piece(s.pick("body", keep), P, mat, np.stack([a * .1, -v[:, 1]], 1), lerp(.75, 1, edge))
+        v = s.h.v; c = s.J["head"]; a = np.arctan2(v[:, 0], v[:, 2] - c[2] - .015); f = v[:, 1] - (s.hairline(a) - down); n = s.gn("body"); o = np.full(len(v), off) if puff is None else off + puff(v - c, a); P = v + n * (o * lerp(.30, 1, sm(0, .02, f)))[:, None]; f = np.where(s.headw > .5, f, -1.0)
+        if not over_ears: f = np.minimum(f, (.66 - s.ears()) * .10)
+        return s.piece("body", P, mat, f, [(np.stack([a * .1, -v[:, 1]], 1), 2 * np.pi * .1)], None, lerp(.75, 1, sm(0, .02, f)))
 
     # ---------- chaussures ----------
-    def shoes(s, off=.008, high=.0, mat=SHOE):
-        v = s.h.v; n = s.gn("helper-tights"); m = np.zeros(len(v), bool)
-        for q in "lr": m |= (s.leg[q] > .6) & (v[:, 1] < s.J[f"foot_{q}"][1] + .012 + high)
-        P = v + n * off; y = P[:, 1]; P[:, 1] = np.where(y < .03, np.maximum(-.004, np.minimum(y, .004)), y); f = s.pick("helper-tights", m); return s.piece(f, P, mat, np.stack([v[:, 0], v[:, 2]], 1) * 1.0, np.where(v[:, 1] < .028, .45, 1.0))
+    def shoes(s, off=.009, high=.0, mat=SHOE):
+        """Baskets : tige moulée sur le pied et semelle épaisse."""
+        v = s.h.v; n = s.gn("helper-tights"); P = v + n * off; P[:, 1] = np.maximum(P[:, 1], .004); f = np.full(len(v), -1.0)
+        for q in "lr": f = np.where(s.leg[q] > .6, s.J[f"foot_{q}"][1] + .014 + high - v[:, 1] + .25 * (s.J[f"foot_{q}"][2] - v[:, 2]) * (v[:, 2] < s.J[f"foot_{q}"][2]), f)
+        L = [s.piece("helper-tights", P, mat, f, [(v[:, [0, 2]].copy(), 0.0)])]; s.lift = .020
+        for q in "lr":
+            i = s.ti0[(s.leg[q][s.ti0] > .6) & (v[s.ti0, 1] < .05)]; L.append(s.slab(q, P[i][:, [0, 2]], 1.03, .012, -.020, SOLE))
+        return L
+
+    def slab(s, q, p, k, y1, y0, mat):
+        """Semelle : contour du pied extrudé."""
+        hl = p[ConvexHull(p).vertices]; n = 26; c = hl.mean(0); a = np.arctan2(hl[:, 0] - c[0], hl[:, 1] - c[1]); o = np.argsort(a); th = np.arange(n) / n * 2 * np.pi - np.pi; r = np.interp(th, a[o], np.hypot(*(hl - c).T)[o], period=2 * np.pi); r = nd.gaussian_filter1d(r, .8, mode="wrap") * k; ring = c + np.stack([np.sin(th) * r, np.cos(th) * r], 1); lay = lambda y, e=1.0: np.column_stack([c[0] + (ring[:, 0] - c[0]) * e, np.full(n, y), c[1] + (ring[:, 1] - c[1]) * e]); V = np.concatenate([lay(y1), lay(y1), lay(lerp(y0, y1, .25), 1.02), lay(y0), [[c[0], y1, c[1]]]]); j = np.arange(n); j1 = (j + 1) % n; t = np.concatenate([np.column_stack([j, j1, np.full(n, 4 * n)]), np.column_stack([n + j, 2 * n + j, n + j1]), np.column_stack([n + j1, 2 * n + j, 2 * n + j1]), np.column_stack([2 * n + j, 3 * n + j, 2 * n + j1]), np.column_stack([2 * n + j1, 3 * n + j, 3 * n + j1])]); W = np.zeros((len(V), len(BONES))); zb = s.J[f"ball_{q}"][2]; m = sm(zb - .03, zb + .02, V[:, 2]); W[:, s.ix[f"ball_{q}"]] = m; W[:, s.ix[f"foot_{q}"]] = 1 - m; P = Part(V, t, V[:, [0, 2]], mat, W)
+        if P.n[:n, 1].mean() < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
+        return P
 
     def sandals(s, mat=SHOE):
-        L = []; v = s.h.v; bi = np.unique(s.F[s.G["body"]][:, :, 0])
+        L = []; v = s.h.v; bi = np.unique(s.F[s.G["body"]][:, :, 0]); s.lift = .018
         for q in "lr":
-            i = bi[(s.leg[q][bi] > .6) & (v[bi, 1] < .05)]; p = v[i][:, [0, 2]]; hl = p[ConvexHull(p).vertices]; c = hl.mean(0); hl = c + (hl - c) * 1.05; k = len(hl); top = np.column_stack([hl[:, 0], np.full(k, .006), hl[:, 1]]); bot = top - [0, .018, 0]; V = np.concatenate([top, bot, top, bot, [[c[0], .006, c[1]]]]); t = [[j, (j + 1) % k, 4 * k] for j in range(k)] + [[2 * k + j, 3 * k + j, 2 * k + (j + 1) % k] for j in range(k)] + [[2 * k + (j + 1) % k, 3 * k + j, 3 * k + (j + 1) % k] for j in range(k)]; W = np.zeros((len(V), len(BONES))); zb = s.J[f"ball_{q}"][2]; m = sm(zb - .03, zb + .02, V[:, 2]); W[:, s.ix[f"ball_{q}"]] = m; W[:, s.ix[f"foot_{q}"]] = 1 - m; P = Part(V, t, V[:, [0, 2]], mat, W); 
-            if P.n[:k, 1].mean() < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
-            L.append(P); a = s.J[f"foot_{q}"]; b = s.J[f"ball_{q}"]; mid = lerp(a, b, .78)          # bride
-            r = np.linspace(0, np.pi, 9); hw = np.ptp(hl[:, 0]) / 2 * .92; ht = max(.03, v[i][np.abs(v[i][:, 2] - mid[2]) < .02][:, 1].max() if (np.abs(v[i][:, 2] - mid[2]) < .02).any() else .045) + .012; cx = c[0]; ring = [np.stack([cx + np.cos(r) * hw, .0 + np.sin(r) * ht, np.full(9, mid[2] + dz)], 1) for dz in (-.022, .022)]; V = np.concatenate(ring); t = [[j, j + 9, j + 1] for j in range(8)] + [[j + 1, j + 9, j + 10] for j in range(8)]; W = np.zeros((18, len(BONES))); W[:, s.ix[f"foot_{q}"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
+            i = bi[(s.leg[q][bi] > .6) & (v[bi, 1] < .05)]; p = v[i][:, [0, 2]]; L.append(s.slab(q, p, 1.05, .004, -.018, mat)); a = s.J[f"foot_{q}"]; b = s.J[f"ball_{q}"]; mid = lerp(a, b, .78); near = np.abs(v[i][:, 2] - mid[2]) < .02; r = np.linspace(0, np.pi, 9); cx = (p[near, 0].min() + p[near, 0].max()) / 2; hw = np.ptp(p[near, 0]) / 2 + .006; ht = v[i][near][:, 1].max() + .008          # bride
+            V = np.concatenate([np.stack([cx + np.cos(r) * hw, np.sin(r) ** .7 * ht, np.full(9, mid[2] + dz)], 1) for dz in (-.024, .024)]); t = [[j, j + 9, j + 1] for j in range(8)] + [[j + 1, j + 9, j + 10] for j in range(8)]; W = np.zeros((18, len(BONES))); W[:, s.ix[f"foot_{q}"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
             if P.n[4, 1] < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
             L.append(P)
         return L
@@ -182,14 +258,26 @@ class Dresser:
         if ((P.v - cc) * P.n)[m].sum() < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
         return P
 
+    def phone(s):
+        """Téléphone dans la main droite, affiché seulement pendant les gestes qui l'utilisent."""
+        a, b = s.J["hand_r"], s.J["middle_01_r"]; f = nrm(b - a); n = nrm(np.cross(s.J["index_01_r"] - a, s.J["pinky_01_r"] - a)); pal = s.gn("body")[np.unique(s.F[s.G["body"]][:, :, 0])]; c = lerp(a, b, .85); i = np.unique(s.F[s.G["body"]][:, :, 0]); near = i[np.linalg.norm(s.h.v[i] - c, axis=1) < .05]; n = n * np.sign(((s.h.v[near] - c) @ n).mean() + 1e-9) * -1; w = np.cross(f, n); c = c + n * .024 + f * .02; X, Y, Z = f * .072, w * .036, n * .0045; V, T = [], []
+        for k, (u, v, q) in enumerate(((X, Y, Z), (Y, X, -Z), (Y, Z, X), (Z, Y, -X), (Z, X, Y), (X, Z, -Y))): V += [c + q - u - v, c + q + u - v, c + q + u + v, c + q - u + v]; T += [[4 * k, 4 * k + 1, 4 * k + 2], [4 * k, 4 * k + 2, 4 * k + 3]]
+        V = np.array(V); T = np.array(T); g = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); m = ((V[T].mean(1) - c) * g).sum(1) < 0; T[m] = T[m][:, ::-1]; W = np.zeros((24, len(BONES))); W[:, s.ix["hand_r"]] = 1; g = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); return Part(V, T, np.zeros((24, 2)), PHONE, W, 1.0, nrm(np.repeat(g[::2], 4, 0)))
+
     def cap(s, mat=HEADW):
         """Casquette : calotte et visière."""
-        a = s.scalp(.010, mat, -.012); c = s.J["head"]; zf = s.h.v[(s.headw > .8)][:, 2].max(); y = s.hairline(0.0) + .014; th = np.linspace(-1.05, 1.05, 9); r0, r1 = .078, .165; zc = zf - .085; V = np.concatenate([np.stack([np.sin(th) * r * .98, y - .02 * (r > .1) - .025 * np.abs(np.sin(th)) ** 2 * 1.2 + dy, zc + np.cos(th) * r * 1.02], 1) for r, dy in ((r0, 0), (r1, 0), (r0, -.006), (r1, -.006))]); t = [[i, i + 9, i + 1] for i in range(8)] + [[i + 1, i + 9, i + 10] for i in range(8)] + [[18 + i, 18 + i + 1, 27 + i] for i in range(8)] + [[18 + i + 1, 27 + i + 1, 27 + i] for i in range(8)]; W = np.zeros((36, len(BONES))); W[:, s.ix["head"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
+        a = s.scalp(.010, mat, -.010); c = s.J["head"]; zf = s.h.v[(s.headw > .8)][:, 2].max(); y = s.hairline(0.0) + .014; th = np.linspace(-1.05, 1.05, 9); r0, r1 = .078, .165; zc = zf - .085; V = np.concatenate([np.stack([np.sin(th) * r * .98, y - .02 * (r > .1) - .025 * np.abs(np.sin(th)) ** 2 * 1.2 + dy, zc + np.cos(th) * r * 1.02], 1) for r, dy in ((r0, 0), (r1, 0), (r0, -.006), (r1, -.006))]); t = [[i, i + 9, i + 1] for i in range(8)] + [[i + 1, i + 9, i + 10] for i in range(8)] + [[18 + i, 18 + i + 1, 27 + i] for i in range(8)] + [[18 + i + 1, 27 + i + 1, 27 + i] for i in range(8)]; W = np.zeros((36, len(BONES))); W[:, s.ix["head"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
         if P.n[13, 1] < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
         return [a, P]
 
 
-def merge(parts):
+def merge(parts, lift=0.0):
     k = 0; T = []
     for p in parts: T.append(p.tri + k); k += len(p.v)
-    r = Part(np.concatenate([p.v for p in parts]), np.concatenate(T), np.concatenate([p.uv for p in parts]), 0, np.concatenate([p.W for p in parts]), np.concatenate([p.ao for p in parts]), np.concatenate([p.n for p in parts])); r.mat = np.concatenate([p.mat for p in parts]); return r
+    cat = lambda n: np.concatenate([getattr(p, n) for p in parts]); r = Part(cat("v") + [0, lift, 0], np.concatenate(T), cat("uv"), 0, cat("W"), cat("ao"), cat("n")); r.mat = cat("mat"); r.D = np.concatenate([p.D if p.D is not None else np.zeros((len(p.v), 3, 3)) for p in parts]); return r
+
+
+def flat(L):
+    o = []
+    for x in L: o += flat(x) if isinstance(x, (list, tuple)) else [x]
+    return o

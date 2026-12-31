@@ -1,0 +1,45 @@
+// Matières des personnages : peau, yeux, cheveux, tissus à deux couleurs, chaussures.
+uniform sampler2D face : filter_linear_mipmap, repeat_enable;          // R relief, G lèvres, B barbe, A sourcils
+uniform sampler2DArray cloth : filter_linear_mipmap, repeat_enable;    // R motif, G filet clair, B lumière, A brillance
+varying flat vec3 v_a;       // couleur principale
+varying flat vec3 v_b;       // couleur du motif, des cheveux ou de la barbe
+varying flat vec4 v_m;       // matière, tissu, broderie, barbe
+varying float v_ao;
+varying vec3 v_w;
+
+void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
+	int m = int(v_m.x + 0.5);
+	ro = 0.85; sp = 0.30;
+	if (m == 0) {
+		vec4 t = texture(face, uv);
+		col = v_a * t.r * 2.0;
+		col = mix(col, col * vec3(1.20, 0.78, 0.78) + vec3(0.016, 0.004, 0.005), t.g * 0.75);
+		col = mix(col, v_b, clamp(t.b * v_m.w, 0.0, 1.0));
+		col = mix(col, vec3(0.012, 0.010, 0.009), t.a * 0.9);
+		col = mix(col, v_a * 1.5 + vec3(0.055, 0.032, 0.024), clamp((v_ao - 1.0) * 4.0, 0.0, 1.0) * 0.7);
+		ro = 0.56 - 0.14 * t.g; sp = 0.42;
+	} else if (m == 6) {
+		float r = length(uv);
+		col = mix(vec3(0.045, 0.020, 0.010), vec3(0.60, 0.55, 0.50), smoothstep(0.44, 0.50, r));
+		col = mix(vec3(0.004), col, smoothstep(0.17, 0.22, r));
+		col = mix(col, vec3(0.9), smoothstep(0.10, 0.05, length(uv - vec2(0.14, 0.17))));
+		ro = 0.10; sp = 0.6;
+	} else if (m == 1 || m == 2 || m == 5) {
+		vec4 t = texture(cloth, vec3(uv * 2.0, v_m.y));
+		col = mix(v_a, v_b, t.r);
+		col = mix(col, vec3(0.80, 0.76, 0.67), t.g) * t.b * 2.0;
+		ro = 0.94 - t.a * 0.65;
+		if (v_m.z > 0.5 && uv2.x > 0.02 && uv2.x < 0.98 && uv2.y > 0.01 && uv2.y < 0.98 && m == 1) {
+			vec4 e = texture(cloth, vec3(uv2, 8.0));
+			col = mix(col, v_b * e.b * 2.0, e.r);
+			col = mix(col, vec3(0.80, 0.72, 0.50) * e.b * 2.0, e.g);
+		}
+	} else if (m == 4) {
+		col = v_a * (0.65 + 0.7 * fract(sin(dot(floor(uv * 620.0), vec2(12.99, 78.23))) * 43758.5));
+		ro = 0.72;
+	} else {
+		col = v_a;
+		ro = m == 9 ? 0.12 : 0.5;
+	}
+	col *= min(v_ao, 1.0);
+}

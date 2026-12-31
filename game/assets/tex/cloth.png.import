@@ -1,0 +1,31 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://cflpr0ywf1fid"
+path.bptc="res://.godot/imported/cloth.png-f35d30ffff652ca68d10a2179105790e.bptc.ctexarray"
+path.astc="res://.godot/imported/cloth.png-f35d30ffff652ca68d10a2179105790e.astc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/tex/cloth.png"
+dest_files=["res://.godot/imported/cloth.png-f35d30ffff652ca68d10a2179105790e.bptc.ctexarray", "res://.godot/imported/cloth.png-f35d30ffff652ca68d10a2179105790e.astc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=10
