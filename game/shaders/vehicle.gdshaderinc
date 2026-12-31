@@ -2,6 +2,7 @@
 uniform sampler2D veh_a : source_color, filter_linear_mipmap, repeat_disable;    // couleur, a = peinture
 uniform sampler2D veh_b : filter_linear_mipmap, repeat_disable;                  // R brillance, G phares, B feux
 uniform float column_tilt = 0.42;                                                // inclinaison de la colonne de direction
+uniform vec4 susp = vec4(0.0);                                                  // débattement des roues : avant gauche, avant droite, arrière gauche, arrière droite
 varying flat vec4 v_l;
 varying flat vec3 v_paint;
 varying float v_ao;
@@ -24,6 +25,7 @@ void car_vertex(vec4 k0, vec4 inst, vec4 tint, vec2 uv2, inout vec2 uv, inout ve
 		v.xz = vec2(q.x * c + q.y * s, -q.x * s + q.y * c) + uv2.yx;
 		n.xz = vec2(n.x * c + n.z * s, -n.x * s + n.z * c);
 	}
+	if (p == 1 || p == 2) { v.y += p == 1 ? (uv2.y > 0.0 ? susp.x : susp.y) : (uv2.y > 0.0 ? susp.z : susp.w); }
 	if (p == 3) { uv.y += floor(tint.a * 5.99) * 50.0 / 2048.0; }
 	if (p == 4) {                                    // volant : tourne autour de sa colonne
 		vec3 o = vec3(uv2.y, ry, uv2.x);

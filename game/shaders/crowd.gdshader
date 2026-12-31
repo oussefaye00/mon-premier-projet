@@ -19,5 +19,5 @@ void fragment() {
 	if (!FRONT_FACING) { NORMAL = -NORMAL; col *= 0.55; }
 	ALBEDO = col; ROUGHNESS = mix(ro, ro * 0.75, g_wet); SPECULAR = sp;
 	AO = mix(0.6, 1.0, z.r);
-	EMISSION = col * LAMP * z.g * g_night * 1.15;
+	EMISSION = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
 }

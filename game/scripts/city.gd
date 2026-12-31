@@ -218,8 +218,14 @@ func _install(id: Vector2i, r: Resource) -> void:
 		s.near = Node3D.new()
 		s.node.add_child(s.near)
 		_mi(r.near, mat.facade, s.near)
-		_mi(r.det, mat.details, s.near)
-		_mi(r.cut, mat.cut, s.near)
+		var det := _mi(r.det, mat.details, s.near)
+		if det:
+			det.set_meta("det", true)
+		_mi(r.cut, mat.cut, s.near, false)
+		var sh := _mi(s.data.trees, mat.cut, s.near)          # l'ombre des arbres vient du feuillage simplifié, quatre fois plus léger
+		if sh:
+			sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shade(s)
 		if r.col:
 			var b := StaticBody3D.new()
 			b.collision_layer = 1
@@ -231,6 +237,21 @@ func _install(id: Vector2i, r: Resource) -> void:
 		s.state = 2
 		_vis(s, false)
 		near_ready.emit(id)
+
+
+## Les petits objets ne projettent une ombre qu'en qualité élevée.
+func _shade(s: Slot) -> void:
+	for c in s.near.get_children():
+		if c.has_meta("det"):
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fine_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+var fine_shadows := true:
+	set(v):
+		fine_shadows = v
+		for id: Vector2i in slots:
+			if slots[id].near:
+				_shade(slots[id])
 
 
 func _mask(id: Vector2i, v: float) -> void:

@@ -185,6 +185,26 @@ for n, es in node_e.items():
             if u is None or v is None: continue
             A, B = pn[u], pn[v]; d = np.linalg.norm(B - A)
             if d < 24 and (look(BID, *((A + (B - A) * np.linspace(0, 1, 20)[:, None]).T)) == 0).all(): m = max(3, int(d / .9) + 1); plinks.append((u, v, A + (B - A) * np.linspace(0, 1, m)[:, None], 1))
+# places et jardins : maille de cheminements dégagés, reliée aux trottoirs
+rp = rng("places"); open_ = np.argwhere((PUB == 3) & (DT > .8)); rp.shuffle(open_); keep = []
+for w_, c_ in open_[:60000]:
+    q = np.array([MX0 + (c_ + .5) * RES, MY1 - (w_ + .5) * RES])
+    if keep and np.min(np.hypot(*(np.array(keep) - q).T)) < 7.5: continue
+    keep.append(q)
+clear = lambda A, B, m, k=.4: (lambda P: (look(DT, P[:, 0], P[:, 1]) > k).mean() >= m)(A + (B - A) * np.linspace(0, 1, max(3, int(np.linalg.norm(B - A) / .4)))[:, None])
+seg_ = lambda A, B: A + (B - A) * np.linspace(0, 1, max(2, int(np.linalg.norm(B - A) / 2) + 1))[:, None]
+side = np.array(pn); base_n = len(pn); ids = [pnode(q) for q in keep]; nb = 0
+for a, q in zip(ids, keep):
+    d = np.hypot(*(np.array(keep) - q).T); o = [j for j in np.argsort(d)[1:8] if d[j] < 13]; k = 0
+    for j in o:
+        if k >= 4: break
+        if clear(q, keep[j], 1.0):
+            k += 1
+            if ids[j] > a: plinks.append((a, ids[j], seg_(q, keep[j]), 3)); nb += 1
+    d = np.hypot(*(side - q).T)
+    for j in np.argsort(d)[:3]:
+        if d[j] < 14 and clear(q, side[j], .9, .3): plinks.append((a, int(j), seg_(q, side[j]), 3)); nb += 1; break
+print("places :", len(keep), "points,", nb, "liaisons")
 # garde le réseau piéton connecté principal
 par = list(range(len(pn)))
 
@@ -203,6 +223,20 @@ def ph(P):
     g = look(PUB, P[:, 0], P[:, 1]); return np.where(np.isin(g, (2, 3)), SIDEWALK_H, np.where(g == 4, .22, 0.0))
 
 
+def room(P, k):
+    """Place libre de chaque côté du cheminement (gauche, droite), en mètres."""
+    if k in (1, 2): return [.9, .9] * len(P)
+    t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; o = []
+    for sg in (-1, 1):
+        n = np.stack([t[:, 1], -t[:, 0]], -1) * sg; f = np.zeros(len(P)); live = np.ones(len(P), bool)
+        for d in np.arange(.15, 1.65, .15): q = P + n * d; live &= look(DT, q[:, 0], q[:, 1]) > .34; f[live] = d
+        o.append(nd.minimum_filter1d(f, 3, mode="nearest"))
+    return np.round(np.stack(o, 1), 2).ravel().tolist()
+
+
+SPOT = ("bench", "stall_fruit", "stall_cloth", "stall_mat", "cafe_cart", "kiosk", "parasol_table", "bus_shelter")
+
+
 def r2(a): return np.round(np.asarray(a, float), 2).ravel().tolist()
 
 
@@ -210,8 +244,9 @@ out = dict(
     lanes=[dict(p=r2(xyz(l["p"])), n=l["next"], v=round(l["v"], 1), k=l["kind"], nd=nid[l["node"]], e=l["edge"], t=l.get("turn", 0), c=conf.get(i, []), ph=phase.get(i, -1), r=RANK.get(E[l["edge"]]["cls"], 1) if l["edge"] >= 0 else 0) for i, l in enumerate(lanes)],
     nodes=[dict(p=r2(xyz(Z["nodes"][n]))[:3], d=len(node_e[n]), s=int(n in SIG)) for n in nodes],
     edges=[dict(a=nid[e["a"]], b=nid[e["b"]], p=r2(np.array(e["line"].coords)), n=e["name"] or "", w=round(e["width"], 1), o=int(e["oneway"]), r=RANK.get(e["cls"], 1)) for e in E],
-    ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[a], b=re[b], p=r2(xyz(P, ph(P))), k=k) for a, b, P, k in plinks]),
-    signals=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], r=round(s["rot"], 3), nd=nid.get(s["node"], -1), ph=next((phase[q] for q in E[[id(x) for x in E].index(id(Z["edges"][0]))]["lanes"] if q in phase), 0) if False else -1) for s in S["signals"]],
+    ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[a], b=re[b], p=r2(xyz(P, ph(P))), k=k, f=room(P, k)) for a, b, P, k in plinks]),
+    spots=[[SPOT.index(kd), round(float(x), 2), round(float(z), 2), round(-float(y), 2), round(float(rot), 3)] for kd, x, y, z, rot, sd in S["items"] if kd in SPOT],
+    signals=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], r=round(s["rot"], 3), nd=nid.get(s["node"], -1), ph=-1) for s in S["signals"]],
     stops=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], n=s["name"]) for s in S["stops"]])
 # phase de chaque poteau : celle de la file la plus proche qui arrive au même noeud
 for s, o in zip(S["signals"], out["signals"]):

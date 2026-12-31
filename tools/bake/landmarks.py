@@ -177,7 +177,7 @@ def chambre(s, M, D, L, C):
 def kermel(s, M, D, L, C):
     c = np.array(KC); R = 23.6; n = 16; k = K(); hw = 7.2; ang = np.pi / n; w = 2 * R * np.sin(ang); ap = R * np.cos(ang)
     for i in range(n):
-        a = i * 2 * np.pi / n; o = K(); door = i % 4 == 0
+        a = i * 2 * np.pi / n; o = K(); door = i % 4 == 0; o.solid((0, -1.2, -.12), (w + .12, 2.5, .5), (176, 166, 148)); door and o.solid((0, -1.2, .7), (w + 1.0, 2.44, 2.2), (176, 166, 148))      # soubassement : le terrain descend sous la rotonde
         if door:
             pl = cut(unary_union([sbox(-w / 2, 0, w / 2, 9.4), Polygon([(-w / 2, 9.4), (0, 11.6), (w / 2, 9.4)])]), [arch(0, 4.4, 4.0, kind="fer")]); o.plate(pl, 1.4, 1.4, CREAM); o.plate(ring(0, 4.4, 4.0, .55, kind="fer"), 1.55, .2, BRICK); o.solid((0, 9.4, 1.0), (w + .6, .4, 1.6), BRICK)
             for g in (-1, 1): o.solid((g * (w / 2 - .1), 5.2, .8), (.9, 10.4, 1.9), CREAM); o.spin([(.62, 10.4), (.4, 11.0), (.08, 12.2), (0, 12.3)], GREEN, 6, (g * (w / 2 - .1), 0, .8))

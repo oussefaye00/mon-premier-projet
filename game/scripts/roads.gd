@@ -1,0 +1,186 @@
+class_name Roads
+extends Resource
+## Réseau de voies et de trottoirs, en tableaux compacts. Coordonnées du monde.
+
+@export var lane_first: PackedInt32Array
+@export var lane_pts: PackedVector3Array
+@export var lane_acc: PackedFloat32Array
+@export var lane_len: PackedFloat32Array
+@export var speed: PackedFloat32Array
+@export var kind: PackedInt32Array            # 0 voie, 1 mouvement dans un carrefour
+@export var turn: PackedInt32Array            # 0 tout droit, 1 gauche, 2 droite
+@export var rank: PackedInt32Array            # 3 grande avenue ... 1 rue
+@export var node: PackedInt32Array
+@export var phase: PackedInt32Array           # phase du feu en bout de voie, -1 sans feu
+@export var open: PackedInt32Array            # 0 : ruelle trop étroite pour la circulation automatique
+@export var next_first: PackedInt32Array
+@export var next_id: PackedInt32Array
+@export var conf_first: PackedInt32Array
+@export var conf_id: PackedInt32Array
+@export var cross_first: PackedInt32Array     # passages piétons croisés par chaque voie
+@export var cross_s: PackedFloat32Array
+@export var cross_id: PackedInt32Array
+@export var name_id: PackedInt32Array
+@export var names: PackedStringArray
+@export var stop_lane: PackedInt32Array
+@export var stop_s: PackedFloat32Array
+@export var stop_pos: PackedVector3Array
+@export var stop_names: PackedStringArray
+@export var ped_first: PackedInt32Array
+@export var ped_pts: PackedVector3Array
+@export var ped_acc: PackedFloat32Array
+@export var ped_len: PackedFloat32Array
+@export var ped_room: PackedFloat32Array     # place libre à gauche puis à droite, par point
+@export var ped_a: PackedInt32Array
+@export var ped_b: PackedInt32Array
+@export var ped_kind: PackedInt32Array        # 0 trottoir, 1 passage piéton, 2 traversée sans marquage, 3 place
+@export var ped_pos: PackedVector3Array
+@export var adj_first: PackedInt32Array
+@export var adj_id: PackedInt32Array
+@export var spot_kind: PackedInt32Array       # banc, fruits, tissus, natte, café Touba, kiosque, table, abribus
+@export var spot_pos: PackedVector3Array
+@export var spot_rot: PackedFloat32Array
+@export var sig_pos: PackedVector3Array
+@export var sig_rot: PackedFloat32Array
+@export var sig_node: PackedInt32Array
+@export var sig_phase: PackedInt32Array
+@export var node_pos: PackedVector3Array
+
+var _grid := {}
+var _pgrid := {}
+const CELL := 48.0
+
+
+## Point d'une voie à la distance s ; « hint » est l'indice de segment gardé par l'appelant.
+func at(l: int, s: float) -> Vector3:
+	var a := lane_first[l]
+	var b := lane_first[l + 1] - 1
+	var i := seg(l, s)
+	if i >= b:
+		return lane_pts[b]
+	var s0 := lane_acc[i]
+	var d := lane_acc[i + 1] - s0
+	return lane_pts[i].lerp(lane_pts[i + 1], clampf((s - s0) / d, 0.0, 1.0) if d > 0.0001 else 0.0)
+
+
+func seg(l: int, s: float) -> int:
+	var lo := lane_first[l]
+	var hi := lane_first[l + 1] - 1
+	while hi - lo > 1:
+		var m := (lo + hi) >> 1
+		if lane_acc[m] <= s:
+			lo = m
+		else:
+			hi = m
+	return lo
+
+
+func dir(l: int, s: float) -> Vector3:
+	var i := seg(l, s)
+	return (lane_pts[mini(i + 1, lane_first[l + 1] - 1)] - lane_pts[i]).normalized()
+
+
+func ped_at(l: int, s: float) -> Vector3:
+	var lo := ped_first[l]
+	var hi := ped_first[l + 1] - 1
+	while hi - lo > 1:
+		var m := (lo + hi) >> 1
+		if ped_acc[m] <= s:
+			lo = m
+		else:
+			hi = m
+	var d := ped_acc[hi] - ped_acc[lo]
+	return ped_pts[lo].lerp(ped_pts[hi], clampf((s - ped_acc[lo]) / d, 0.0, 1.0) if d > 0.0001 else 0.0)
+
+
+func nexts(l: int) -> PackedInt32Array:
+	return next_id.slice(next_first[l], next_first[l + 1])
+
+
+func build_grid() -> void:
+	for l in lane_len.size():
+		if kind[l] == 0:
+			var s := 0.0
+			while s < lane_len[l]:
+				var k := _cell(at(l, s))
+				if not _grid.has(k):
+					_grid[k] = PackedInt32Array()
+				if not (l in _grid[k]):
+					_grid[k].append(l)
+				s += CELL * 0.4
+	for l in ped_len.size():
+		var s := 0.0
+		while s <= ped_len[l]:
+			var k := _cell(ped_at(l, s))
+			if not _pgrid.has(k):
+				_pgrid[k] = PackedInt32Array()
+			if not (l in _pgrid[k]):
+				_pgrid[k].append(l)
+			s += maxf(minf(CELL * 0.4, ped_len[l] * 0.5), 0.5)
+
+
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(int(floor(p.x / CELL)), int(floor(p.z / CELL)))
+
+
+func _around(g: Dictionary, p: Vector3, r: float) -> PackedInt32Array:
+	var o := {}
+	var a := _cell(p - Vector3(r, 0, r))
+	var b := _cell(p + Vector3(r, 0, r))
+	for i in range(a.x, b.x + 1):
+		for j in range(a.y, b.y + 1):
+			for l: int in g.get(Vector2i(i, j), PackedInt32Array()):
+				o[l] = true
+	return PackedInt32Array(o.keys())
+
+
+func lanes_near(p: Vector3, r: float) -> PackedInt32Array:
+	return _around(_grid, p, r)
+
+
+func links_near(p: Vector3, r: float) -> PackedInt32Array:
+	return _around(_pgrid, p, r)
+
+
+## Voie la plus proche : [voie, distance le long, écart].
+func nearest_lane(p: Vector3, r := 40.0) -> Array:
+	var best := [-1, 0.0, 1e9]
+	for l in lanes_near(p, r):
+		var q := _near(lane_pts, lane_acc, lane_first[l], lane_first[l + 1], p)
+		if q.y < best[2]:
+			best = [l, q.x, q.y]
+	return best
+
+
+func nearest_link(p: Vector3, r := 40.0, only := -1) -> Array:
+	var best := [-1, 0.0, 1e9]
+	for l in links_near(p, r):
+		if only >= 0 and ped_kind[l] != only:
+			continue
+		var q := _near(ped_pts, ped_acc, ped_first[l], ped_first[l + 1], p)
+		if q.y < best[2]:
+			best = [l, q.x, q.y]
+	return best
+
+
+func _near(pts: PackedVector3Array, acc: PackedFloat32Array, a: int, b: int, p: Vector3) -> Vector2:
+	var bs := 0.0
+	var bd := 1e18
+	for i in range(a, b - 1):
+		var u := pts[i]
+		var ex := pts[i + 1].x - u.x
+		var ez := pts[i + 1].z - u.z
+		var m := ex * ex + ez * ez
+		var t := clampf(((p.x - u.x) * ex + (p.z - u.z) * ez) / m, 0.0, 1.0) if m > 1e-6 else 0.0
+		var dx := p.x - u.x - ex * t
+		var dz := p.z - u.z - ez * t
+		var d := dx * dx + dz * dz
+		if d < bd:
+			bd = d
+			bs = acc[i] + (acc[i + 1] - acc[i]) * t
+	return Vector2(bs, sqrt(bd))
+
+
+func street(p: Vector3) -> String:
+	var q := nearest_lane(p, 30.0)
+	return names[name_id[q[0]]] if q[0] >= 0 and q[2] < 22.0 and name_id[q[0]] >= 0 else ""
