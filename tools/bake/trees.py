@@ -33,7 +33,8 @@ def broad(r, h=9.0, crown=4.2, dens=46, col=(70, 116, 52), flower=0.0, low=False
     for i in range(dens if not low else dens // 4):
         d = r.normal(size=3); d /= np.linalg.norm(d); d[1] = abs(d[1]) * .9 - .25
         p = cc + d * np.array([crown, h * .27, crown]) * (.62 + .36 * r.random())
-        s = (1.5 + 1.1 * r.random()) * (crown / 4.2) * (1.9 if low else 1.0); a = r.random() * np.pi; q = np.array([np.cos(a), (r.random() - .5) * .3, np.sin(a)]); up = np.array([(r.random() - .5) * .7, 1, (r.random() - .5) * .7]); up /= np.linalg.norm(up)
+        s = (1.5 + 1.1 * r.random()) * (crown / 4.2) * (1.9 if low else 1.0); nn = d + r.normal(size=3) * .42; nn /= np.linalg.norm(nn); q = np.cross([0, 1, 0], nn); q = q / (np.linalg.norm(q) + 1e-6) if abs(nn[1]) < .97 else np.array([1.0, 0, 0]); up = np.cross(nn, q)     # chaque touffe tourne sa face vers l'extérieur : jamais vue par la tranche de face
+        t = (r.random() - .5) * 1.2; q, up = q * np.cos(t) + up * np.sin(t), up * np.cos(t) - q * np.sin(t)
         li = .62 + .5 * (p[1] - cc[1] + h * .27) / (h * .54) + .12 * r.random(); f = r.random() < flower and d[1] > -.05
         card(m, p, q, up, s, s * .82, np.array((226, 74, 40) if f else col) * li, FLOWER if f else LEAF, 90 + 120 * r.random())
     return m

@@ -72,6 +72,47 @@ for i, e in enumerate(E):
         e["lanes"].append(q); ends.setdefault(e["b"] if dr > 0 else e["a"], []).append(q); starts.setdefault(e["a"] if dr > 0 else e["b"], []).append(q)
 
 
+# ---------- chaque voie se cale dans la chaussée réellement libre ----------
+# (emprises de bâtiments qui débordent sur la rue, rétrécissements, voitures garées, poteaux)
+clearw = np.isin(PUB, (1, 7)) & (BID == 0); hardw = BID == 0; _yy, _xx = np.mgrid[0:MH, 0:MW]
+for x, y, r, h in S["solids"]:
+    c, w = int((x - MX0) / RES), int((MY1 - y) / RES); k = int(np.ceil(r / RES)) + 1
+    if k < c < MW - k and k < w < MH - k:
+        yy, xx = np.ogrid[-k:k + 1, -k:k + 1]; m_ = xx * xx + yy * yy > (r / RES + .1) ** 2; clearw[w - k:w + k + 1, c - k:c + k + 1] &= m_; hardw[w - k:w + k + 1, c - k:c + k + 1] &= m_
+for kd, x, y, z, rot, col in S["parked"]:
+    c, w = int((x - MX0) / RES), int((MY1 - y) / RES); k = 6
+    if k < c < MW - k and k < w < MH - k:
+        s_ = np.s_[w - k:w + k + 1, c - k:c + k + 1]; dx, dy = MX0 + (_xx[s_] + .5) * RES - x, MY1 - (_yy[s_] + .5) * RES - y; u, v = dx * np.cos(rot) + dy * np.sin(rot), -dx * np.sin(rot) + dy * np.cos(rot); m_ = (np.abs(u) > 2.2) | (np.abs(v) > .85); clearw[s_] &= m_; hardw[s_] &= m_
+DC = nd.distance_transform_edt(clearw) * RES; DH = nd.distance_transform_edt(hardw) * RES          # tout obstacle ; obstacles durs seulement (un trottoir se monte)
+OFF = np.arange(-3.25, 3.26, .25); mm = lambda c, x, y: nd.map_coordinates(DC, [(MY1 - np.asarray(y)) / RES - .5, (np.asarray(x) - MX0) / RES - .5], order=1, mode="nearest")
+
+
+def seat(p, others, step=1.0, fixed=False):
+    """Décalage latéral le plus sage qui laisse passer une voiture, sans toucher les voies voisines."""
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); m = max(3, int(s[-1] / step) + 1); u = np.linspace(0, s[-1], m); q = np.stack([np.interp(u, s, p[:, 0]), np.interp(u, s, p[:, 1])], 1)
+    t = np.gradient(q, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; nr = np.stack([t[:, 1], -t[:, 0]], -1); G = q[:, None] + nr[:, None] * OFF[None, :, None]
+    c = mm(DC, G[..., 0], G[..., 1]); h = mm(DH, G[..., 0], G[..., 1]); cost = 1.2 * np.maximum(0, 1.15 - c) + 9 * np.maximum(0, .9 - c) + 5 * (c < .7) + 30 * np.maximum(0, 1.12 - h) + 60 * (h < .95) + .2 * np.abs(OFF)
+    if fixed: cost[0] = cost[-1] = np.where(np.abs(OFF) < .01, 0, 1e6)
+    if len(others): d = np.linalg.norm(G[:, :, None] - others[None, None], axis=3).min(2) if len(others) < 400 else cKDTree(others).query(G)[0]; cost = cost + 14 * np.maximum(0, 2.4 - d)
+    st = s[-1] / (m - 1); D = np.abs(OFF[:, None] - OFF[None, :]); tr = np.where(D > (.55 if fixed else .3 * max(st, .8)) + 1e-6, 1e6, 2.2 * D)
+    best = cost[0].copy(); back = np.zeros((m, len(OFF)), int)
+    for k in range(1, m): e = best[:, None] + tr; back[k] = e.argmin(0); best = e.min(0) + cost[k]
+    j = int(best.argmin()); path = [j]
+    for k in range(m - 1, 0, -1): j = back[k][j]; path.append(j)
+    o = OFF[path[::-1]]
+    if np.abs(o).max() < .3 and mm(DC, q[:, 0], q[:, 1]).min() > .95: return p, 0.0, float(mm(DC, q[:, 0], q[:, 1]).min())
+    o = nd.gaussian_filter1d(o, 1.0 if fixed else 2.2, mode="constant" if fixed else "nearest"); r = q + nr * o[:, None]; keep = np.unique(np.concatenate([np.arange(0, m, 2), [m - 1]])); return r[keep], float(np.abs(o).max()), float(mm(DC, r[:, 0], r[:, 1]).min())
+
+
+from scipy.spatial import cKDTree
+base_p = [l["p"].copy() for l in lanes]; ds = lambda p: np.concatenate([np.linspace(a, b, max(1, int(np.linalg.norm(b - a))) , endpoint=False) for a, b in zip(p[:-1], p[1:])] + [p[-1:]]); moved = {}; tight = {}
+for turn_ in range(3):
+    for i, l in enumerate(lanes):
+        o = [ds(lanes[j]["p"]) for j in E[l["edge"]]["lanes"] if j != i]
+        l["p"], moved[i], tight[i] = seat(base_p[i], np.concatenate(o) if o else np.zeros((0, 2)))
+print("voies recalées :", sum(v > .3 for v in moved.values()), "| passage de moins de 1,7 m :", sum(v < .85 for v in tight.values()), "| décalage max %.1f m" % max(moved.values()))
+
+
 def tang(p, end):
     d = p[-1] - p[-2] if end else p[1] - p[0]
     return d / (np.linalg.norm(d) + 1e-9)
@@ -97,6 +138,7 @@ for n, ins in ends.items():
             q = len(lanes); v = lanes[a]["v"] * (1.0 if dot > .9 else .62 if dot > .5 else .42)
             lanes.append(dict(p=pts, next=[b], v=max(2.6, v), node=n, frm=n, edge=-1, kind=1, turn=0 if dot > .8 else (1 if c > 0 else 2), src=a)); lanes[a]["next"].append(q)
             turns.setdefault(n, []).append(q)
+            if mm(DH, pts[:, 0], pts[:, 1]).min() < 1.0: lanes[q]["p"] = seat(pts, np.zeros((0, 2)), .5, True)[0]
 # conflits entre trajectoires d'un même carrefour
 conf = {}
 for n, ts in turns.items():
@@ -241,7 +283,7 @@ def r2(a): return np.round(np.asarray(a, float), 2).ravel().tolist()
 
 
 out = dict(
-    lanes=[dict(p=r2(xyz(l["p"])), n=l["next"], v=round(l["v"], 1), k=l["kind"], nd=nid[l["node"]], e=l["edge"], t=l.get("turn", 0), c=conf.get(i, []), ph=phase.get(i, -1), r=RANK.get(E[l["edge"]]["cls"], 1) if l["edge"] >= 0 else 0) for i, l in enumerate(lanes)],
+    lanes=[dict(p=r2(xyz(l["p"])), n=l["next"], v=round(l["v"], 1), k=l["kind"], nd=nid[l["node"]], e=l["edge"], t=l.get("turn", 0), c=conf.get(i, []), ph=phase.get(i, -1), r=RANK.get(E[l["edge"]]["cls"], 1) if l["edge"] >= 0 else 0, x=int(mm(DH, *ds(l["p"]).T).min() < .8)) for i, l in enumerate(lanes)],
     nodes=[dict(p=r2(xyz(Z["nodes"][n]))[:3], d=len(node_e[n]), s=int(n in SIG)) for n in nodes],
     edges=[dict(a=nid[e["a"]], b=nid[e["b"]], p=r2(np.array(e["line"].coords)), n=e["name"] or "", w=round(e["width"], 1), o=int(e["oneway"]), r=RANK.get(e["cls"], 1)) for e in E],
     ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[a], b=re[b], p=r2(xyz(P, ph(P))), k=k, f=room(P, k)) for a, b, P, k in plinks]),
@@ -253,5 +295,6 @@ for s, o in zip(S["signals"], out["signals"]):
     c = [(np.hypot(*(lanes[q]["p"][-1] - (s["x"], s["y"]))), phase[q]) for q in ends.get(s["node"], []) if q in phase]; o["ph"] = min(c)[1] if c else 0
 json.dump(out, open(f"{OUT}/graph.json", "w"), separators=(",", ":"))
 dead = [i for i, l in enumerate(lanes) if not l["next"]]
+print("voies où une voiture ne passe pas :", sum(l["x"] for l in out["lanes"]))
 print("files", sum(l["kind"] == 0 for l in lanes), "virages", sum(l["kind"] == 1 for l in lanes), "sans suite", len(dead), "| noeuds", len(nodes), "| piétons : noeuds", len(used), "liaisons", len(plinks), "dont traversées", sum(l[3] == 1 for l in plinks))
 import os; print("graph.json", os.path.getsize(f"{OUT}/graph.json") // 1024, "Ko")

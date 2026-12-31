@@ -240,7 +240,7 @@ func bring(p: Vector3, fill := true) -> void:
 ## Place le joueur quelque part, à pied.
 func drop_at(p: Vector3, yaw: float) -> void:
 	await bring(p)
-	var q := world.high_ground(p)
+	var q := world.stand(p)
 	hero.set_active(true)
 	hero.teleport(q, yaw)
 	_hold = Vector3.INF
@@ -744,7 +744,14 @@ func _inputs(_dt: float) -> void:
 	if Input.mouse_mode != want and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = want
 	if not free:
-		if mode != PHOTO:
+		if mode == PHOTO:
+			if controls.took("act"):
+				jobs.shoot()
+			elif controls.took("ride") or controls.took("pause"):
+				jobs.stop_photo()
+			elif controls.took("cam"):
+				rig.toggle()
+		else:
 			controls.took("act"); controls.took("ride"); controls.took("jump")
 		return
 	if controls.took("pause"):
@@ -831,6 +838,11 @@ func _scan(p: Vector3) -> void:
 		if q.d < best:
 			best = q.d
 			act = q
+	if ride == null and act2.is_empty() and not act.has("photo"):          # la photo reste possible à côté d'un étal ou d'un banc
+		for q: Dictionary in list:
+			if q.has("photo"):
+				act2 = q
+				act2.key = controls.key("ride")
 	if not act.is_empty():
 		act.key = controls.key("act")
 	hud.prompt = act
@@ -1014,7 +1026,7 @@ func landmarks() -> Array:
 		{name = "Marché Kermel", icon = "storefront", color = Ui.RED, pos = Vector3(308.6, 13, -119.8)},
 		{name = "Marché Sandaga", icon = "storefront", color = Ui.RED, pos = Vector3(-641, 25, -84)},
 		{name = "Cathédrale", icon = "church", color = Ui.BLUE, pos = Vector3(-632, 29, 436)},
-		{name = "Grande Mosquée de l'avenue", icon = "mosque", color = Ui.BLUE, pos = Vector3(-332, 25, 208), small = true},
+		{name = "Monument Demba et Dupont", icon = "museum", color = Ui.BLUE, pos = Vector3(-120.5, 4, -613), small = true},
 		{name = "Gare maritime", icon = "sailing", color = Ui.BLUE, pos = Vector3(115, 4, -513), small = true},
 		{name = "Poste de santé", icon = "local_hospital", color = Ui.RED, pos = MED, small = true},
 	]

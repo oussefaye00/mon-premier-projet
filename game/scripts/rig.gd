@@ -2,7 +2,7 @@ class_name Rig
 extends Node3D
 ## La caméra : à pied (proche ou large), en véhicule (poursuite, large, habitacle), et plans de dialogue.
 
-enum { FOOT, CAR, TALK, FREE }
+enum { FOOT, CAR, TALK, FREE, EYE }
 var cam: Camera3D
 var controls: Controls
 var mode := FOOT
@@ -24,6 +24,7 @@ var _talk := {}
 var _from := Transform3D.IDENTITY
 var _blend := 1.0
 var _in_yaw := 0.0
+var zoom := false                    # viseur : grand angle ou téléobjectif
 
 
 func _ready() -> void:
@@ -60,7 +61,9 @@ func talk(a: Vector3, b: Vector3, side := 1.0, height := 1.42) -> void:
 
 
 func toggle() -> void:
-	if mode == CAR:
+	if mode == EYE:
+		zoom = not zoom
+	elif mode == CAR:
 		car_view = (car_view + 1) % (3 if car and car.has_cabin else 2)
 	else:
 		foot_view = 1 - foot_view
@@ -89,6 +92,7 @@ func update(dt: float) -> void:
 		CAR: t = _drive(dt)
 		TALK: t = _dialog()
 		FREE: t = cam.global_transform
+		EYE: t = _eye(dt)
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + dt * 2.2)
 		var k := smoothstep(0.0, 1.0, _blend)
@@ -134,6 +138,17 @@ func _foot(dt: float) -> Transform3D:
 	var o := side + (want - side).normalized() * _dist
 	hero.person.visible = hero.active and o.distance_to(head) > 0.55
 	return Transform3D(b, o)
+
+
+## L'œil dans le viseur : à la première personne, sans son propre corps dans le cadre.
+func _eye(dt: float) -> Transform3D:
+	var p := hero.get_global_transform_interpolated().origin
+	if _at == Vector3.INF or absf(_at.y - p.y) > 1.2:
+		_at = p
+	_at = Vector3(p.x, lerpf(_at.y, p.y, 1.0 - exp(-dt * 10.0)), p.z)
+	_fov = 30.0 if zoom else 56.0
+	hero.person.visible = false
+	return Transform3D(_look(yaw, pitch), _at + Vector3(0, 1.62, 0))
 
 
 func _drive(dt: float) -> Transform3D:

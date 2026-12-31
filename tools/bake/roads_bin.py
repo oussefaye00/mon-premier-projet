@@ -80,13 +80,15 @@ for i in lanes:
 bad = {}
 for (i, j), c in pair.items():
     if c >= 4: bad.setdefault(i, set()).add(j); bad.setdefault(j, set()).add(i)
-closed = set(); wide = lambda i: (L[i]["r"], sum(1 for j in lanes if j != i and L[j]["e"] == L[i]["e"] and L[j]["e"] >= 0 and j not in closed) > 0, len(dn[i]))
+closed = {i for i in lanes if L[i].get("x")}; wide = lambda i: (L[i]["r"], sum(1 for j in lanes if j != i and L[j]["e"] == L[i]["e"] and L[j]["e"] >= 0 and j not in closed) > 0, len(dn[i]))
 while True:
     c = {i: [j for j in v if j not in closed] for i, v in bad.items() if i not in closed}; c = {i: v for i, v in c.items() if v}
     if not c: break
     closed.add(max(c, key=lambda i: (len(c[i]) > 1, -L[i]["r"], wide(i)[1], -len(dn[i]))))
 had = {i: bool(L[i]["n"]) for i in lanes}; alive = lambda: {i for i in lanes if i not in closed}
 nx = {i: list(l["n"]) for i, l in enumerate(L)}
+for i in nx:                                                     # un virage qui accroche un mur n'est pas emprunté s'il y en a un autre
+    if any(not L[t].get("x") for t in nx[i]): nx[i] = [t for t in nx[i] if L[t]["k"] == 0 or not L[t].get("x")]
 while True:                                                     # referme les impasses ainsi créées
     n0 = len(closed), sum(map(len, nx.values()))
     for i, l in enumerate(L):

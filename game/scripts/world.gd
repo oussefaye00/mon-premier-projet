@@ -112,10 +112,10 @@ func curbside(l: int, s: float, half_width: float) -> Array:
 ## Une voiture tient-elle là, sur la chaussée, sans rien toucher du décor ?
 func fits(p: Vector3, d: Vector3, half: float) -> bool:
 	var r := Vector3(-d.z, 0, d.x) * half
-	for k: float in [-1.0, 1.0]:
-		var y := ground_y(p + r * k, 1.2, 1.0)
-		if is_nan(y) or absf(y - p.y) > 0.1:
-			return false
+	var y0 := ground_y(p - r, 1.2, 1.0)
+	var y1 := ground_y(p + r, 1.2, 1.0)
+	if is_nan(y0) or is_nan(y1) or absf((y0 + y1) * 0.5 - p.y) > 0.062 or absf(y0 - y1) > 0.36:          # une marche d'un seul côté : trottoir
+		return false
 	if _slot == null:
 		_slot = PhysicsShapeQueryParameters3D.new()
 		_slot.shape = BoxShape3D.new()
@@ -123,6 +123,28 @@ func fits(p: Vector3, d: Vector3, half: float) -> bool:
 	(_slot.shape as BoxShape3D).size = Vector3(half * 2.0 + 0.2, 0.9, 1.4)
 	_slot.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), p + Vector3(0, 0.95, 0))
 	return get_world_3d().direct_space_state.intersect_shape(_slot, 1).is_empty()
+
+
+## Endroit libre où poser quelqu'un, au plus près de p. Une hauteur connue évite de finir sur un toit ou un auvent.
+func stand(p: Vector3) -> Vector3:
+	var known := absf(p.y) > 0.01
+	var q := PhysicsShapeQueryParameters3D.new()
+	var c := CapsuleShape3D.new()
+	c.radius = 0.31
+	c.height = 1.7
+	q.shape = c
+	q.collision_mask = 1 | 4
+	for ring in 14:
+		for k in (1 if ring == 0 else 10):
+			var a := k * TAU / 10.0 + ring * 0.3
+			var at := p + Vector3(cos(a), 0, sin(a)) * ring * 0.4
+			at.y = ground_y(at, 1.7, 4.0) if known else high_ground(at).y
+			if is_nan(at.y) or known and absf(at.y - p.y) > 2.6:
+				continue
+			q.transform.origin = at + Vector3(0, 0.95, 0)
+			if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return at
+	return high_ground(p)
 
 
 func high_ground(p: Vector3) -> Vector3:

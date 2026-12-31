@@ -1,5 +1,5 @@
 """Lieux repères du Plateau : volumes interprétés, posés sur les emprises réelles. Ce ne sont pas des relevés d'architecte."""
-import numpy as np, shapely, mapbox_earcut as earcut
+import os, numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import Polygon, Point, box as sbox
 from shapely.ops import unary_union
 from common import *
@@ -240,5 +240,27 @@ def sandaga(s, M, D, L, C):
     sign(D, "t_sandaga", 0, 7.6, d / 2 + .75, 9, 1.05, SANDAGA["rot"], p); sign(D, "t_sandaga", 0, 7.6, d / 2 + .75, 9, 1.05, SANDAGA["rot"] + np.pi, p)
 
 
+# ---------- monument « Demba et Dupont » ----------
+# Emplacement : lieu « Le Monument Demba et Dupont » des données Overture, au centre du rond-point de la place du Tirailleur.
+# Œuvre de Paul Ducuing (1867-1949), 1923. Pose, socle et orientation : interprétation, aucune cote n'a pu être vérifiée.
+MONUMENT = (-120.5, 613.0)
+CLEAR = [(*MONUMENT, 8.6)]          # pas d'arbre ni d'étal contre le socle
+
+
+def monument(M, D, L, C):
+    x, y = MONUMENT; z = float(height(x, y)) + .12; f = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "monument.npz")); rot = np.arctan2(650 - y, -140 - x) + np.pi / 2
+    k = K(); st = (214, 204, 184)
+    for w, d, y0, y1, c in ((5.6, 5.0, -.9, .16, STONE), (4.7, 4.1, .16, .34, STONE), (3.8, 3.2, .34, .52, STONE), (2.75, 2.05, .52, .95, st), (2.35, 1.65, .95, 2.75, st), (2.62, 1.92, 2.75, 2.95, st), (2.45, 1.75, 2.95, 3.05, st)):
+        k.solid((0, (y0 + y1) / 2, 0), (w, y1 - y0, d), c, "xXzZY")
+    for sx, sz, w, d in ((0, .84, 1.5, .05), (0, -.84, 1.5, .05), (1.19, 0, .05, 1.0), (-1.19, 0, .05, 1.0)): k.solid((sx, 1.85, sz), (w, 1.1, d), (74, 66, 46), "xXzZY")
+    p = g3(x, y, z); M.merge(k, rot, p); L.merge(k, rot, p)
+    for T, q in ((D, "n"), (L, "f")):
+        v, n, t, ao, mat = (f[q + a] for a in "vntom"); up = np.clip(n[:, 1], 0, 1)[:, None]; a = np.clip(ao, .25, 1.1)[:, None]
+        col = np.array([[74, 58, 34]]) * (.30 + .70 * a) * (1 - .30 * up) + np.array([[70, 104, 88]]) * .30 * up * a; m = Mesh(); m.add(v, n, [0, 0], np.column_stack([np.clip(col, 0, 255), np.full(len(v), 60)]).astype("u1"), (6, 0, 0, 0) if q == "n" else (F["blank"], 0, 0, 0), t[:, ::-1])
+        T.merge(m, rot, p + np.array([0, 3.05, 0], "f4"), 1.42)
+    for c, sz in (((0, -.2, 0), (5.6, .72, 5.0)), ((0, .1, 0), (4.7, .48, 4.1)), ((0, .2, 0), (3.8, .64, 3.2)), ((0, 2.8, 0), (2.6, 5.6, 1.9))):
+        m = Mesh(); m.box(c, sz, (0, 0, 0), faces="xXzZY", rot=rot); v, _, _, _, _, i = m.arrays(); w = v + p; C += list(w[i].reshape(-1, 3, 3))
+
+
 BUILD = dict(gare=gare, mairie=mairie, chambre=chambre, kermel=kermel, cathedrale=cathedrale, sandaga=sandaga)
-EXTRA = {}
+EXTRA = {Bd.tile_of(*MONUMENT): [monument]}

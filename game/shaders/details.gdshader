@@ -22,9 +22,11 @@ void fragment() {
 		col *= 0.86 + 0.14 * s;
 		ro = 0.6;
 	}
+	float sp = 0.35;
+	if (k == 6) { ro = 0.46; sp = 0.5; }     // bronze patiné
 	ALBEDO = col;
 	ROUGHNESS = mix(ro, ro * 0.6, g_wet);
-	SPECULAR = 0.35;
+	SPECULAR = sp;
 	AO = mix(0.75, 1.0, z.r);
 	vec3 e = col * LAMP * z.g * 0.9;
 	if (k == 2) { e = vec3(1.0, 0.74, 0.44) * 5.0; }

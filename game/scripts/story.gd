@@ -291,6 +291,8 @@ func may_drive(k: String) -> bool:
 func tick(dt: float) -> void:
 	place()
 	_settle()
+	if g.mode == Game.PLAY:
+		_rentals()
 	if q("train") == 1 and g.mode == Game.PLAY:
 		heat = maxf(0.0, heat - dt / 330.0)
 	if q("cles") == 2 and g.ride and g.ride.model == "taxi" and g.mode == Game.PLAY and absf(g.ride.fwd_speed) < 0.8:
@@ -300,6 +302,23 @@ func tick(dt: float) -> void:
 		_ride_talk(dt)
 		if absf(g.ride.fwd_speed) < 0.8 and g.ride.global_position.distance_to(_kerb(CATH)) < 8.0:
 			_arrive_sokhna()
+
+
+## Au matin, le cousin de Pape récupère ce qui est garé. Si tu roules encore, il attend que tu descendes.
+func _rentals() -> void:
+	for k: String in ["moto", "compacte"]:
+		if not g.rides.has(k) or may_drive(k):
+			continue
+		var r: Ride = g.rides[k]
+		if r == g.ride:
+			if not g.state.flag("fin_" + k):
+				g.state.flags["fin_" + k] = true
+				g.hud.toast("La location est finie : gare-toi, Pape vient la récupérer", "schedule", Ui.YELLOW, 5.0)
+			continue
+		g.rides.erase(k)
+		r.queue_free()
+		g.state.flags.erase("fin_" + k)
+		g.hud.toast("Pape a récupéré la moto louée" if k == "moto" else "Pape a récupéré la voiture louée", "two_wheeler" if k == "moto" else "directions_car", Ui.MUTED, 4.0)
 
 
 func boarded(r: Ride) -> void:

@@ -2,21 +2,21 @@ class_name Jobs
 extends Node3D
 ## Gagner sa vie : cafés à livrer, clients du taxi, photos pour Sokhna, petits événements de la rue.
 
-## Lieux à photographier : centre du bâtiment, hauteur visée, point conseillé, taille (m).
+## Lieux à photographier : point visé sur la façade, endroit conseillé, taille (m), rayon où un obstacle fait encore partie du sujet.
 const SIGHTS := {
-	gare = {name = "Gare de Dakar", at = Vector3(-172, 11, -712), from = Vector3(-141, 5, -655), size = 34.0},
-	mairie = {name = "Hôtel de Ville", at = Vector3(2, 16, -312), from = Vector3(-12, 11, -276), size = 34.0},
-	chambre = {name = "Chambre de Commerce", at = Vector3(-96, 25, -110), from = Vector3(-52, 18, -106), size = 28.0},
-	place = {name = "Place de l'Indépendance", at = Vector3(-28, 21, -14), from = Vector3(-28, 21, 78), size = 60.0},
-	kermel = {name = "Marché Kermel", at = Vector3(308.6, 19, -119.8), from = Vector3(300, 14, -78), size = 34.0},
-	sandaga = {name = "Marché Sandaga", at = Vector3(-641, 33, -84), from = Vector3(-602, 25, -84), size = 30.0},
-	cathedrale = {name = "Cathédrale", at = Vector3(-626, 44, 412), from = Vector3(-604, 29, 356), size = 40.0},
-	mosquee = {name = "Mosquée de l'avenue", at = Vector3(-332, 34, 208), from = Vector3(-303, 27, 173), size = 28.0},
+	gare = {name = "Gare de Dakar", at = Vector3(-155, 11, -676), from = Vector3(-137.9, 4, -636), size = 42.0, wide = 25.0},
+	monument = {name = "Monument Demba et Dupont", at = Vector3(-120.5, 7.6, -613), from = Vector3(-125.1, 3.7, -628.2), size = 13.0, wide = 3.4},
+	mairie = {name = "Hôtel de Ville", at = Vector3(-3.6, 18, -302.5), from = Vector3(-12.5, 11.7, -277.8), size = 30.0, wide = 18.0},
+	chambre = {name = "Chambre de Commerce", at = Vector3(-88, 25, -111.6), from = Vector3(-53.7, 17.5, -113.2), size = 34.0, wide = 22.0},
+	place = {name = "Place de l'Indépendance", at = Vector3(-28, 21, -14), from = Vector3(-52, 21.4, 32.7), size = 60.0, wide = 40.0},
+	kermel = {name = "Marché Kermel", at = Vector3(308.6, 19, -119.8), from = Vector3(315.1, 13.4, -80.1), size = 40.0, wide = 28.0},
+	sandaga = {name = "Marché Sandaga", at = Vector3(-641, 32, -70), from = Vector3(-639.4, 27.1, -26.5), size = 42.0, wide = 25.0},
+	cathedrale = {name = "Cathédrale", at = Vector3(-624, 41, 410), from = Vector3(-599.9, 29.2, 386.8), size = 40.0, wide = 24.0},
 }
 const FARES := [
 	{name = "la Gare", at = Vector3(-140, 4, -655)}, {name = "la Place de l'Indépendance", at = Vector3(-60, 18, -40)}, {name = "le marché Kermel", at = Vector3(300, 13, -90)},
 	{name = "le marché Sandaga", at = Vector3(-604, 25, -90)}, {name = "la Cathédrale", at = Vector3(-616, 29, 386)}, {name = "l'Hôtel de Ville", at = Vector3(-9, 11.8, -276.6)},
-	{name = "la mosquée de l'avenue", at = Vector3(-303, 27, 178)}, {name = "la gare maritime", at = Vector3(110, 4, -500)}, {name = "l'Institut français", at = Vector3(-398, 27, 152)},
+	{name = "la préfecture", at = Vector3(63, 17, -112.6)}, {name = "l'Institution Sainte-Jeanne-d'Arc", at = Vector3(-558, 29, 453)}, {name = "la gare maritime", at = Vector3(110, 4, -500)}, {name = "l'Institut français", at = Vector3(-398, 27, 152)},
 ]
 const CLIENTS := ["Une dame pressée", "Un étudiant", "Un commerçant", "Une infirmière", "Un monsieur en costume", "Une vendeuse", "Un touriste", "Un professeur"]
 const SMALL := ["Tu écoutes la radio, d'habitude ?", "Tu connais un raccourci ?", "Il fait bon, ce matin.", "Mon frère aussi conduisait un taxi.", "Tu es nouveau dans le quartier ?", "Doucement, je ne suis pas si pressé.", "Le Plateau change tous les six mois.", "Ce taxi, on dirait celui d'Ibou…", "Les embouteillages ? Attends dix-huit heures !"]
@@ -344,7 +344,7 @@ func _meet_fare() -> void:
 	g.talk.speaker = null
 	g.talk.open()
 	var fair := int(round((500.0 + job.long * 2.2) / 100.0)) * 100
-	await g.talk.say(who, ["Bonjour, chauffeur. Pour %s, c'est combien ?", "Bonjour ! %s, tu connais ? Tu me fais combien ?"][randi() % 2] % (job.to if randf() < 2.0 else ""), Ui.YELLOW)
+	await g.talk.say(who, ["Bonjour, chauffeur. Pour %s, c'est combien ?", "Bonjour ! %s, tu connais ? Tu me fais combien ?"][randi() % 2] % job.to, Ui.YELLOW)
 	var p := [int(round(fair * 0.8 / 100.0)) * 100, fair, int(round(fair * 1.5 / 100.0)) * 100]
 	var i: int = await g.talk.ask([["Bonjour ! %s, prix d'ami." % Ui.francs(p[0]), "handshake"], ["Bonjour ! %s, c'est le prix." % Ui.francs(p[1]), "payments"], ["%s. Il y a du monde sur la route." % Ui.francs(p[2]), "trending_up"]])
 	var ok := i == 0 or (i == 1 and randf() < 0.80 + s.flair()) or (i == 2 and randf() < 0.22 + s.flair() * 1.4)
@@ -439,13 +439,20 @@ func next_photo() -> String:
 	return best
 
 
-func _sight(p: Vector3) -> String:
+## Lieu visé : celui qui est le plus au centre du regard, à une distance où il tient dans le cadre.
+func _sight(p: Vector3, now := "") -> String:
 	var best := ""
 	var bd := 1e9
+	var f := Vector2(-sin(g.rig.yaw), -cos(g.rig.yaw))
+	var wanted := next_photo()
 	for k: String in SIGHTS:
-		var d := Vector2(SIGHTS[k].at.x - p.x, SIGHTS[k].at.z - p.z).length()
-		if d < float(SIGHTS[k].size) * 0.5 + 62.0 and d < bd:
-			bd = d
+		var v := Vector2(SIGHTS[k].at.x - p.x, SIGHTS[k].at.z - p.z)
+		var d := v.length()
+		if d > float(SIGHTS[k].size) * 1.5 + 22.0:
+			continue
+		var c := absf(f.angle_to(v)) + 0.12 * d / float(SIGHTS[k].size) - (0.35 if k == wanted else 0.0) - (0.12 if k == now else 0.0)
+		if c < bd:
+			bd = c
 			best = k
 	return best
 
@@ -455,11 +462,10 @@ func start_photo(k: String) -> void:
 		return
 	photo = {id = k}
 	g.mode = Game.PHOTO
-	g.hero.frozen = true
-	var to: Vector3 = SIGHTS[k].at - g.hero.global_position
-	g.rig.yaw = atan2(-to.x, -to.z)
-	g.rig.pitch = clampf(atan2(to.y - 1.6, Vector2(to.x, to.z).length()), -0.4, 0.5)
-	g.hero.person.visible = false
+	g.hero.creep = true
+	g.rig.zoom = false
+	g.rig.mode = Rig.EYE
+	g.rig.cut()
 	_finder = Finder.new(g)
 	g.menus.add_child(_finder)
 	g.controls.clear()
@@ -480,10 +486,10 @@ func judge() -> Array:
 	var fill := float(q.size) / (2.0 * d * tan(deg_to_rad(cam.fov * 0.5)))
 	var sp := g.world.get_world_3d().direct_space_state
 	var seen := 0
-	for o: Vector3 in [Vector3.ZERO, Vector3(0, 4, 0), Vector3(5, 1, 0), Vector3(-5, 1, 0), Vector3(0, 1, 5), Vector3(0, 1, -5)]:
-		var to := at + o
+	for o: Vector3 in [Vector3.ZERO, Vector3(0, 0.8, 0), Vector3(1, 0.2, 0), Vector3(-1, 0.2, 0), Vector3(0, 0.2, 1), Vector3(0, 0.2, -1)]:
+		var to := at + o * minf(5.0, float(q.size) * 0.16)
 		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, to, 1))
-		if h.is_empty() or (h.position as Vector3).distance_to(to) < float(q.size) * 0.62:
+		if h.is_empty() or Vector2(h.position.x - at.x, h.position.z - at.z).length() < float(q.wide):
 			seen += 1
 	var note := 1.0
 	var tip := "Beau cadre !"
@@ -503,7 +509,7 @@ func judge() -> Array:
 	elif l < 0.6:
 		tip = "Il fait trop sombre"
 	elif l < 0.9:
-		tip = "La lumière de midi est dure, mais ça passe"
+		tip = "Lumière dure en milieu de journée : le matin ou le soir, ce sera plus beau"
 	return [note, tip]
 
 
@@ -535,7 +541,7 @@ func shoot() -> void:
 		g.state.earn((stars - old) * 700)
 		g.state.rely("sokhna", 1.5 * (stars - old))
 		g.state.train("debrouille", 6.0)
-	g.hud.toast("%s : %s" % [SIGHTS[k].name, "★★★"[0].repeat(stars) + "☆".repeat(3 - stars)] if false else "%s : %d étoile%s sur 3" % [SIGHTS[k].name, stars, "s" if stars > 1 else ""], "photo_camera", Ui.YELLOW, 4.0)
+	g.hud.toast("%s : %d étoile%s sur 3" % [SIGHTS[k].name, stars, "s" if stars > 1 else ""], "photo_camera", Ui.YELLOW, 4.0)
 	if g.state.photos.size() >= 8 and g.story.q("photos") == 0:
 		stop_photo()
 		g.state.earn(5000)
@@ -550,8 +556,8 @@ func stop_photo() -> void:
 	if g.mode != Game.PHOTO:
 		return
 	g.mode = Game.PLAY
-	g.hero.frozen = false
-	g.hero.person.visible = true
+	g.hero.creep = false
+	g.rig.mode = Rig.FOOT
 	photo = {}
 	if _finder:
 		_finder.queue_free()
@@ -577,6 +583,9 @@ class Finder extends Control:
 		_t -= dt
 		if _t <= 0.0 and g.jobs.photo.has("id"):
 			_t = 0.15
+			var k: String = g.jobs._sight(g.hero.global_position, g.jobs.photo.id)
+			if k != "":
+				g.jobs.photo.id = k
 			note = g.jobs.judge()
 		queue_redraw()
 
@@ -601,7 +610,7 @@ class Finder extends Control:
 			g.hud._icon(self, Vector2(v.x * 0.5 - 62 + i * 42, v.y - m * 0.16), "star", 40, Ui.YELLOW if on else Color(1, 1, 1, 0.25), 0)
 		g.hud._text(self, Vector2(v.x * 0.5, v.y - m * 1.22), note[1], 23, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_CENTER, 6)
 		if not g.controls.touch:
-			g.hud._text(self, Vector2(r.end.x, v.y - m * 0.30), "%s : photo    %s : ranger" % [g.controls.key("act"), g.controls.key("ride")], 21, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_RIGHT, 0)
+			g.hud._text(self, Vector2(r.end.x, v.y - m * 0.30), "%s : photo    %s : zoom    %s : ranger" % [g.controls.key("act"), g.controls.key("cam"), g.controls.key("ride")], 21, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_RIGHT, 0)
 		if flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, v), Color(1, 1, 1, flash * 0.8))
 
@@ -634,8 +643,8 @@ func event(kind: String) -> bool:
 		if n[0] < 0 or r.ped_len[n[0]] < 8.0:
 			continue
 		var q := r.ped_at(n[0], clampf(n[1], 2.0, r.ped_len[n[0]] - 2.0))
-		if q.distance_to(g.at()) < 12.0 or absf(q.y - g.at().y) > 6.0:
-			continue
+		if q.distance_to(g.at()) < 12.0 or absf(q.y - g.at().y) > 6.0 or Route.length(g.route.walk(g.at(), q)) > 75.0:
+			continue                             # « tout près » veut dire à pied, pas à vol d'oiseau
 		var t := (r.ped_at(n[0], n[1] + 0.5) - r.ped_at(n[0], n[1] - 0.5)).normalized()
 		q += t.cross(Vector3.UP) * 0.5
 		var y := g.world.ground_y(q)
@@ -704,7 +713,7 @@ func actions(p: Vector3, f: Vector3) -> Array:
 	if g.story.q("photos") >= 0 and job.is_empty():
 		var k := _sight(p)
 		if k != "":
-			out.append({label = "Photographier" if not g.state.photos.has(k) else "Refaire la photo", icon = "photo_camera", d = 2.4 if not g.state.photos.has(k) else 3.0, fn = start_photo.bind(k)})
+			out.append({label = "Photographier" if not g.state.photos.has(k) else "Refaire la photo", icon = "photo_camera", d = 2.4 if not g.state.photos.has(k) else 3.0, photo = true, fn = start_photo.bind(k)})
 	return out
 
 

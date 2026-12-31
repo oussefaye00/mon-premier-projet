@@ -22,8 +22,11 @@ void fragment() {
 	vec3 col = COLOR.rgb;
 	if (k == 1) {
 		vec4 t = texture(atlas, UV);
-		// garde la masse du feuillage au loin
-		float a = t.a * (1.0 + max(0.0, textureQueryLod(atlas, UV).x) * 0.22);
+		// garde la masse du feuillage au loin (niveau de détail calculé à la main : OpenGL ES n'a pas textureQueryLod)
+		vec2 u = UV * vec2(textureSize(atlas, 0));
+		vec2 dx = dFdx(u);
+		vec2 dy = dFdy(u);
+		float a = t.a * (1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.22);
 		if (a < 0.5) { discard; }
 		col *= t.rgb;
 	}

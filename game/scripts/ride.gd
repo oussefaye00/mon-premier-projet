@@ -317,8 +317,8 @@ func _physics_process(dt: float) -> void:
 		place(global_position + Vector3(0, 0.6, 0), atan2(f.x, f.z))
 	var dv := (linear_velocity - _last_v) / dt
 	_last_v = linear_velocity
-	long_g = lerpf(long_g, dv.dot(f), 0.25)
-	lat_g = lerpf(lat_g, dv.dot(b.x), 0.25)
+	long_g = lerpf(long_g, dv.dot(f) / 9.81, 0.25)
+	lat_g = lerpf(lat_g, dv.dot(b.x) / 9.81, 0.25)
 	_spin = fposmod(_spin + fwd_speed * dt / _r, TAU)
 	odometer += av * dt
 	_shock = maxf(0.0, _shock - dt)

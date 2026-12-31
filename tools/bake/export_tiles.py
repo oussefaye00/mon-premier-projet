@@ -19,6 +19,11 @@ except ImportError:
 def tof(x, y): return Bd.tile_of(x, y)
 
 
+if LM:                               # place nette autour des monuments
+    far = lambda x, y: all((x - a) ** 2 + (y - b) ** 2 > r * r for a, b, r in LM.CLEAR)
+    S["trees"] = [t for t in S["trees"] if far(t[1], t[2])]; S["items"] = [t for t in S["items"] if far(t[1], t[2])]; S["solids"] = [t for t in S["solids"] if far(t[0], t[1])]
+
+
 def group(l, ix=1):
     d = {}
     for a in l:

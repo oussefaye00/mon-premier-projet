@@ -66,7 +66,8 @@ func _layout() -> void:
 	put.call("pause", Vector2(e.x - 46, s.position.y + 46), 34.0, "pause", Color(Ui.NIGHT, 0.85))
 	if g.mode == Game.PHOTO:
 		put.call("shoot", e - Vector2(110, 130) * u, 62.0 * u, "photo_camera", Ui.RED)
-		put.call("quit", e - Vector2(110, 290) * u, 40.0 * u, "close", Ui.BLUE)
+		put.call("cam", e - Vector2(250, 96) * u, 46.0 * u, "zoom_out" if g.rig.zoom else "zoom_in", Ui.BLUE)
+		put.call("quit", e - Vector2(110, 290) * u, 44.0 * u, "close", Ui.BLUE)
 	elif g.ride:
 		put.call("gas", e - Vector2(96, 150) * u, 66.0 * u, "keyboard_double_arrow_up", Ui.GREEN)
 		put.call("brake", e - Vector2(244, 104) * u, 58.0 * u, "do_not_disturb_on", Ui.RED)

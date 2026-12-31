@@ -15,6 +15,7 @@ var speed := 0.0
 var energy := 1.0                    # facteur transmis par l'état du joueur : 0 = épuisé
 var stamina := 1.0                   # souffle pour le sprint
 var frozen := false                  # dialogue, animation, véhicule
+var creep := false                   # petits pas : l'œil est dans le viseur
 var goal := Vector3.INF              # déplacement imposé (scènes)
 var carry := ""
 var walked := 0.0
@@ -96,9 +97,9 @@ func _physics_process(dt: float) -> void:
 			var r := Vector3(cos(rig.yaw), 0, -sin(rig.yaw))
 			want = (r * m.x + f * m.y).normalized()
 			pace = lerpf(0.6, Person.GAIT_SPEED[0], k / 0.55) if k < 0.55 else lerpf(Person.GAIT_SPEED[0], Person.GAIT_SPEED[1], (k - 0.55) / 0.45)
-			if controls.sprint and k > 0.6 and stamina > 0.02 and energy > 0.0:
+			if controls.sprint and k > 0.6 and stamina > 0.02 and energy > 0.0 and not creep:
 				pace = Person.GAIT_SPEED[2]
-			elif energy <= 0.0:
+			elif energy <= 0.0 or creep:
 				pace = minf(pace, Person.GAIT_SPEED[0])
 	var on := is_on_floor()
 	var turn := 0.0
@@ -117,7 +118,7 @@ func _physics_process(dt: float) -> void:
 		stamina = minf(1.0, stamina + dt * (0.14 if speed < 2.0 else 0.06))
 	_coyote = 0.12 if on else _coyote - dt
 	_jump_buffer -= dt
-	if controls and not frozen and controls.took("jump"):
+	if controls and not frozen and not creep and controls.took("jump"):
 		_jump_buffer = 0.14
 	if _jump_buffer > 0.0 and _coyote > 0.0 and energy > 0.0:
 		_jump_buffer = 0.0

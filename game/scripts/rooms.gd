@@ -234,7 +234,7 @@ func leave(silent := false) -> void:
 		for d: Dictionary in doors:
 			if d.id == id:
 				yaw = d.yaw
-		g.hero.teleport(g.world.high_ground(p), yaw)
+		g.hero.teleport(g.world.stand(p), yaw)
 		g.rig.yaw = wrapf(yaw + PI, -PI, PI)
 		g.rig.cut()
 		g.story.exited(id)
