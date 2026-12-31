@@ -5,6 +5,28 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 g = json.load(open(sys.argv[1])); L = g["lanes"]; n = len(L); P = [np.array(l["p"], float).reshape(-1, 3) for l in L]; A = {}
+
+
+def trim(p, d, end):
+    """Raccourcit une ligne de d mètres, au début ou à la fin."""
+    q = p[::-1] if end else p; s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); k = int(np.searchsorted(s, d, "right")); t = (d - s[k - 1]) / (s[k] - s[k - 1]); q = np.vstack([q[k - 1] + (q[k] - q[k - 1]) * t, q[k:]]); return q[::-1] if end else q
+
+
+# continuité : là où la rue change de largeur, le raccord d'une voie à la suivante est un S doux, pas un pas de côté
+came = {}
+for i, l in enumerate(L):
+    for j in l["n"]: came.setdefault(j, []).append(i)
+size = lambda p: float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()); aim = lambda p, e: (lambda v: v / (np.linalg.norm(v) + 1e-9))((p[-1] - p[max(0, len(p) - 3)] if e else p[min(2, len(p) - 1)] - p[0]) * [1, 0, 1]); soft = 0
+for t, l in enumerate(L):
+    if l["k"] != 1 or len(l["n"]) != 1 or len(came.get(t, [])) != 1: continue
+    a, b = came[t][0], l["n"][0]; da, db = aim(P[a], 1), aim(P[b], 0); v = P[b][0] - P[a][-1]; lat = abs(da[0] * v[2] - da[2] * v[0]); fw = float(da @ v)
+    if da @ db < .7 or lat < .35 or fw > max(3.0, lat * 3) or fw < -1: continue
+    need = max(4.0, lat * 4.5) - fw; ca = min(need * (.5 if len(came[b]) == 1 else 1), size(P[a]) * .45) if len(L[a]["n"]) == 1 else 0; cb = min(need - ca, size(P[b]) * .45) if len(came[b]) == 1 else 0
+    if ca + cb < 1: continue
+    if ca > .1: P[a] = trim(P[a], ca, True)
+    if cb > .1: P[b] = trim(P[b], cb, False)
+    p, q = P[a][-1], P[b][0]; m = np.linalg.norm(q - p) * .9; u = np.linspace(0, 1, 9)[:, None]; P[t] = (2 * u ** 3 - 3 * u ** 2 + 1) * p + (u ** 3 - 2 * u ** 2 + u) * m * da + (-2 * u ** 3 + 3 * u ** 2) * q + (u ** 3 - u ** 2) * m * db; P[t][:, 1] = p[1] + (q[1] - p[1]) * u[:, 0]; soft += 1
+print("raccords adoucis :", soft)
 csr = lambda ls: (np.concatenate([[0], np.cumsum([len(x) for x in ls])]).astype("i4"), np.array([y for x in ls for y in x], "i4"))
 
 
@@ -13,6 +35,27 @@ def lines(key, Q):
 
 
 ac = lines("lane", P); A["speed"] = np.array([l["v"] for l in L], "f4"); A["kind"] = np.array([l["k"] for l in L], "i4"); A["turn"] = np.array([l["t"] for l in L], "i4"); A["rank"] = np.array([l["r"] for l in L], "i4"); A["node"] = np.array([l["nd"] for l in L], "i4"); A["phase"] = np.array([l["ph"] for l in L], "i4")
+# deux mouvements venus de voies différentes et débouchant dans la même voie s'excluent toujours
+src, dst = {}, {}
+for i, l in enumerate(L):
+    for j in l["n"]:
+        if L[j]["k"] == 1: src.setdefault(j, set()).add(i)
+        elif l["k"] == 1: dst.setdefault(j, []).append(i)
+for v in dst.values():
+    for a in v:
+        for b in v:
+            if a != b and src.get(a) != src.get(b) and b not in L[a]["c"]: L[a]["c"] = list(L[a]["c"]) + [b]
+# deux mouvements partis côte à côte et qui se frôlent à moins d'une largeur de voiture s'excluent aussi
+mv = [i for i, l in enumerate(L) if l["k"] == 1]; pts = {}
+for i in mv:
+    q = P[i][:, [0, 2]]; c = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); u = np.linspace(0, c[-1], max(2, int(c[-1] / .6) + 1)); pts[i] = np.stack([np.interp(u, c, q[:, 0]), np.interp(u, c, q[:, 1])], 1)
+KM = cKDTree(np.array([pts[i].mean(0) for i in mv])); more = 0
+for x, i in enumerate(mv):
+    for y in KM.query_ball_point(pts[i].mean(0), 22.0):
+        j = mv[y]
+        if j <= i or src.get(i, set()) & src.get(j, set()) or j in L[i]["c"]: continue
+        if np.linalg.norm(pts[i][0] - pts[j][0]) < 4.6 and np.linalg.norm(pts[i][:, None] - pts[j][None], axis=2).min() < 1.72: L[i]["c"] = list(L[i]["c"]) + [j]; L[j]["c"] = list(L[j]["c"]) + [i]; more += 1
+print("exclusions ajoutées pour virages trop proches :", more)
 A["next_first"], A["next_id"] = csr([l["n"] for l in L]); A["conf_first"], A["conf_id"] = csr([l["c"] for l in L])
 # rang d'un virage = rang de la voie d'où l'on vient (priorité)
 prev = {}
@@ -45,12 +88,12 @@ while True:
 had = {i: bool(L[i]["n"]) for i in lanes}; alive = lambda: {i for i in lanes if i not in closed}
 nx = {i: list(l["n"]) for i, l in enumerate(L)}
 while True:                                                     # referme les impasses ainsi créées
-    n0 = len(closed)
+    n0 = len(closed), sum(map(len, nx.values()))
     for i, l in enumerate(L):
         nx[i] = [t for t in nx[i] if (t not in closed) and (L[t]["k"] == 0 or nx[t])]
     for i in alive():
         if had[i] and not nx[i]: closed.add(i)
-    if len(closed) == n0: break
+    if (len(closed), sum(map(len, nx.values()))) == n0: break
 for i, l in enumerate(L):
     if i in closed: nx[i] = []
 km = lambda s: sum(len(dn[i]) for i in s) / 1000

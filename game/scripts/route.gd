@@ -11,10 +11,22 @@ func _init(r: Roads) -> void:
 	roads = r
 	for i in r.ped_pos.size():
 		_foot.add_point(i, r.ped_pos[i])
-	for l in r.ped_len.size():
-		var a := r.ped_a[l]
-		var b := r.ped_b[l]
-		if a != b and a >= 0 and b >= 0:
+	var root := PackedInt32Array(range(r.ped_pos.size()))
+	var top := func(i: int) -> int:
+		while root[i] != i:
+			i = root[i]
+		return i
+	for pass_ in 2:                         # un passage obstrué ne sert que s'il n'y a aucun autre chemin
+		for l in r.ped_len.size():
+			var a := r.ped_a[l]
+			var b := r.ped_b[l]
+			if a == b or a < 0 or b < 0 or r.blocked(l) != (pass_ == 1):
+				continue
+			var x: int = top.call(a)
+			var y: int = top.call(b)
+			if pass_ == 1 and x == y:
+				continue
+			root[x] = y
 			_foot.connect_points(a, b)
 	for l in r.lane_len.size():
 		_road.add_point(l, r.at(l, r.lane_len[l] * 0.5), 1.0 if r.open[l] else 6.0)
@@ -155,6 +167,18 @@ func _lanes_for(p: Vector3, f: Vector3) -> Array:
 			c.append([l, q.x, d])
 		if c.size() > 2:
 			break
+	if f != Vector3.ZERO:                          # déjà sur une voie : on y reste ; un demi-tour coûte cher
+		var on := []
+		for q: Array in c:
+			var along_ := roads.dir(q[0], q[1]).dot(f)
+			var off := roads.at(q[0], q[1])
+			var y := Vector2(off.x - p.x, off.z - p.z).length()
+			if y < 3.4 and along_ > 0.35:
+				on.append(q)
+			elif y < 9.0 and along_ < -0.5 and roads.kind[q[0]] == 0:
+				on.append([q[0], q[1], q[2] + 45.0])
+		if on.any(func(q: Array) -> bool: return q[2] < 40.0):
+			c = on
 	c.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2])
 	return c.slice(0, 5)
 

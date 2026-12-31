@@ -627,18 +627,21 @@ func _surround(p: Vector3, v: Vector3) -> void:
 		world.crowd.car = {}
 		return
 	if ride:
-		t.obstacles.append([p, ride.length * 0.5, v.length()])
+		_box(ride, v.length())
 		var f := ride.global_basis.z
 		f.y = 0.0
 		world.crowd.car = {pos = p, dir = f.normalized(), v = ride.fwd_speed, half_l = ride.length * 0.5, half_w = ride.width * 0.5}
 		world.crowd.hero = Vector3.INF
 	else:
-		t.obstacles.append([p, 0.4, hero.speed])
+		t.obstacles.append([p, 0.4, 0.0])
+		if hero.speed > 0.6:                    # il va traverser : les voitures le voient venir
+			t.obstacles.append([p + hero.facing() * hero.speed * 0.7, 0.35, 0.0])
 		world.crowd.car = {}
 		world.crowd.hero = p
 	for k: String in rides:
 		if rides[k] != ride and rides[k].global_position.distance_to(p) < 160.0:
-			t.obstacles.append([rides[k].global_position, 1.6, 0.0])
+			_box(rides[k], 0.0)
+	t.mine = _heading_for(ride) if ride else []
 	# choc avec un véhicule en marche
 	if ride == null and _hit_cool <= 0.0 and mode == PLAY:
 		for c in t.cars:
@@ -646,7 +649,7 @@ func _surround(p: Vector3, v: Vector3) -> void:
 				continue
 			var q := c.xf.affine_inverse() * p
 			var d: Dictionary = world.fleet.data.dims[Fleet.MODELS[c.model]]
-			if absf(q.x) < d.W * 0.5 + 0.34 and absf(q.z) < d.L * 0.5 + 0.38 and q.y > -0.8 and q.y < 1.6:
+			if absf(q.x) < d.W * 0.5 + 0.3 and q.z > d.L * 0.5 - 0.7 and q.z < d.L * 0.5 + 0.38 and q.y > -0.8 and q.y < 1.6:
 				_hit_cool = 2.5
 				state.hurt(clampf(c.v * 0.05, 0.06, 0.45))
 				rig.shake = 0.9
@@ -656,6 +659,35 @@ func _surround(p: Vector3, v: Vector3) -> void:
 				var side := c.xf.basis.x * signf(q.x if absf(q.x) > 0.01 else 1.0)
 				hero.global_position += Vector3(side.x, 0, side.z) * 0.5
 				break
+
+
+## Un véhicule est vu comme trois disques alignés : il gêne là où il est, pas à deux mètres sur les côtés.
+func _box(r: Ride, v: float) -> void:
+	var w := r.width * 0.5
+	var f := r.global_basis.z * maxf(r.length * 0.5 - w, 0.0)
+	for k: float in [1.0, 0.0, -1.0]:
+		world.traffic.obstacles.append([r.global_position + f * k, w, v])
+
+
+## Mouvements de carrefour que le joueur occupe ou va prendre : les autres lui laissent le passage.
+func _heading_for(r: Ride) -> Array:
+	var o: Array = []
+	var p := r.global_position
+	var f := r.global_basis.z
+	var net := world.roads
+	for l in net.lanes_near(p, 16.0):
+		var q := net._near(net.lane_pts, net.lane_acc, net.lane_first[l], net.lane_first[l + 1], p)
+		var near_end := q.y < 1.8 and net.lane_len[l] - q.x < 5.0 + maxf(r.fwd_speed, 0.0) * 0.9 and net.dir(l, q.x).dot(f) > 0.6
+		for t in net.nexts(l):
+			if net.kind[t] != 1 or t in o:
+				continue
+			if near_end and r.fwd_speed > 1.0:
+				o.append(t)
+				continue
+			var u := net._near(net.lane_pts, net.lane_acc, net.lane_first[t], net.lane_first[t + 1], p)
+			if u.y < 1.7 and u.x > 0.5 and u.x < net.lane_len[t] - 0.5 and net.dir(t, u.x).dot(f) > 0.55:
+				o.append(t)
+	return o
 
 
 func _body(dt: float) -> void:
@@ -764,7 +796,8 @@ func _scan(p: Vector3) -> void:
 			var q := cast.at(id)
 			var d := Vector2(q.x - p.x, q.z - p.z).length()
 			if d < 2.5 and absf(q.y - p.y) < 1.6 and story.speaks(id):
-				list.append({label = "Parler à " + Cast.NAMES[id], icon = "forum", d = d - 1.2, fn = story.meet.bind(id)})
+				var ahead := (q - p).normalized().dot(f) > 0.1 or d < 0.7
+				list.append({label = "Parler à " + Cast.NAMES[id], icon = "forum", d = d - (1.2 if ahead else 0.0), fn = story.meet.bind(id)})
 		list.append_array(rooms.actions(p, f))
 		list.append_array(jobs.actions(p, f))
 		if room == "":

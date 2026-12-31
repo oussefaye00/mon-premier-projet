@@ -3,6 +3,7 @@ extends Node3D
 ## Le monde : ville, lumière, circulation et foule, avancés ensemble autour d'un point d'attention.
 
 const ORIGIN := Vector2(14.6694, -17.4318)
+var _slot: PhysicsShapeQueryParameters3D
 var city: City
 var light: Daylight
 var roads: Roads
@@ -34,6 +35,7 @@ func _ready() -> void:
 	traffic = Traffic.new()
 	traffic.roads = roads
 	traffic.fleet = fleet
+	traffic.fits = fits
 	add_child(traffic)
 	crowd = Crowd.new()
 	crowd.roads = roads
@@ -105,6 +107,22 @@ func curbside(l: int, s: float, half_width: float) -> Array:
 	if not is_nan(y):
 		p.y = y
 	return [p, atan2(d.x, d.z)]
+
+
+## Une voiture tient-elle là, sur la chaussée, sans rien toucher du décor ?
+func fits(p: Vector3, d: Vector3, half: float) -> bool:
+	var r := Vector3(-d.z, 0, d.x) * half
+	for k: float in [-1.0, 1.0]:
+		var y := ground_y(p + r * k, 1.2, 1.0)
+		if is_nan(y) or absf(y - p.y) > 0.1:
+			return false
+	if _slot == null:
+		_slot = PhysicsShapeQueryParameters3D.new()
+		_slot.shape = BoxShape3D.new()
+		_slot.collision_mask = 1
+	(_slot.shape as BoxShape3D).size = Vector3(half * 2.0 + 0.2, 0.9, 1.4)
+	_slot.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), p + Vector3(0, 0.95, 0))
+	return get_world_3d().direct_space_state.intersect_shape(_slot, 1).is_empty()
 
 
 func high_ground(p: Vector3) -> Vector3:

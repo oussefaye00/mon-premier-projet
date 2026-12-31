@@ -31,6 +31,7 @@ extends Resource
 @export var ped_acc: PackedFloat32Array
 @export var ped_len: PackedFloat32Array
 @export var ped_room: PackedFloat32Array     # place libre à gauche puis à droite, par point
+@export var ped_block: PackedByteArray       # 1 : passage réellement obstrué, à éviter
 @export var ped_a: PackedInt32Array
 @export var ped_b: PackedInt32Array
 @export var ped_kind: PackedInt32Array        # 0 trottoir, 1 passage piéton, 2 traversée sans marquage, 3 place
@@ -91,6 +92,10 @@ func ped_at(l: int, s: float) -> Vector3:
 			hi = m
 	var d := ped_acc[hi] - ped_acc[lo]
 	return ped_pts[lo].lerp(ped_pts[hi], clampf((s - ped_acc[lo]) / d, 0.0, 1.0) if d > 0.0001 else 0.0)
+
+
+func blocked(l: int) -> bool:
+	return l < ped_block.size() and ped_block[l] == 1
 
 
 func nexts(l: int) -> PackedInt32Array:

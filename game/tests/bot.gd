@@ -1,0 +1,318 @@
+extends SceneTree
+## Joueur automatique : il lance le vrai jeu, suit l'itinéraire affiché, marche, conduit et répond aux dialogues.
+## Les essais (chapitre.gd, activites.gd…) héritent de ce script.
+
+var g: Game
+var fails: Array[String] = []
+var checks := 0
+var plan: Array[String] = []         # réponses voulues, dans l'ordre (fragments de texte)
+var clock := 0                       # images de jeu écoulées
+var stuck := 0
+var hurt := 0
+var verbose := false
+
+
+func _init() -> void:
+	call_deferred("_go")
+
+
+func _go() -> void:
+	g = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(g)
+	current_scene = g
+	while g.menus == null:
+		await process_frame
+	g.bot = true
+	g.controls.touch = false
+	g.talk.auto = _choose
+	verbose = "bavard" in OS.get_cmdline_user_args()
+	await run()
+	print("%s : %d vérifications, %d échec%s, %.0f s de jeu, %d blocage%s, %d choc%s" % [get_script().resource_path.get_file(), checks, fails.size(), "s" if fails.size() > 1 else "", clock / 60.0, stuck, "s" if stuck > 1 else "", hurt, "s" if hurt > 1 else ""])
+	for f in fails:
+		print("  ÉCHEC : ", f)
+	quit(0 if fails.is_empty() else 1)
+
+
+## À écrire par chaque essai.
+func run() -> void:
+	pass
+
+
+func check(ok: bool, what: String) -> bool:
+	checks += 1
+	if not ok:
+		fails.append(what)
+		print("  ÉCHEC : ", what)
+	elif verbose:
+		print("  ok : ", what)
+	return ok
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+		clock += 1
+
+
+## Attend qu'une condition soit vraie, au plus « s » secondes de jeu.
+func until(cond: Callable, s: float) -> bool:
+	var n := int(s * 60.0)
+	while n > 0 and not cond.call():
+		await physics_frame
+		clock += 1
+		n -= 1
+	return cond.call()
+
+
+func _choose(options: Array) -> int:
+	if not plan.is_empty():
+		for i in options.size():
+			var t: String = options[i] if options[i] is String else options[i][0]
+			if t.contains(plan[0]):
+				plan.pop_front()
+				if options[i] is Array and options[i].size() > 2 and not options[i][2]:
+					fails.append("choix désactivé : " + t)
+				return i
+	for i in options.size():
+		if not (options[i] is Array and options[i].size() > 2 and not options[i][2]):
+			return i
+	return 0
+
+
+func said(text: String) -> bool:
+	for l: Array in g.talk.log:
+		if (l[1] as String).contains(text):
+			return true
+	return false
+
+
+# ---------- à pied ----------
+## Suit l'itinéraire affiché par le jeu (ou un itinéraire calculé vers « to ») jusqu'à « reach » mètres du but.
+func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) -> bool:
+	var own := PackedVector3Array()
+	if to != Vector3.INF:
+		own = g.route.walk(g.at(), to)
+	var n := int(seconds * 60.0)
+	var still := 0
+	var last := g.at()
+	var dodge := 0
+	var side := 1.0
+	var life := g.state.health
+	while n > 0:
+		n -= 1
+		var p := g.at()
+		var goal := to if to != Vector3.INF else (g.hud.goal - Vector3(0, 2.3, 0) if g.hud.goal != Vector3.INF else Vector3.INF)
+		if goal == Vector3.INF or g.mode != Game.PLAY:
+			await frames(1)
+			continue
+		if Vector2(p.x - goal.x, p.z - goal.z).length() < reach:
+			g.controls.bot = {}
+			return true
+		var path := own if to != Vector3.INF else g.hud.path
+		var t := goal
+		if path.size() > 1:
+			var a := Route.along(path, p)
+			var i: int = a[0] + 1
+			while i < path.size() - 1 and Vector2(path[i].x - p.x, path[i].z - p.z).length() < 1.1:
+				i += 1
+			t = path[mini(i, path.size() - 1)]
+		var d := t - p
+		var aim := atan2(d.x, d.z)
+		var best := INF
+		var turn := 0.0
+		for o: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]:
+			var cost := absf(o) + (0.3 if o * side < 0.0 else 0.0) + _hit(p, aim + o) * 3.0
+			if cost < best:
+				best = cost
+				turn = o
+		if absf(turn) > 0.3:
+			side = signf(turn)
+		if dodge > 0:
+			dodge -= 1
+			turn = side * 1.9
+		aim += turn
+		g.rig.yaw = atan2(-sin(aim), -cos(aim))
+		var m := Vector2(0, 1) if best < 5.0 else Vector2.ZERO          # tout est bouché : il attend
+		g.controls.bot = {move = m, sprint = sprint}
+		await frames(1)
+		if g.state.health < life - 0.02:
+			hurt += 1
+			if verbose:
+				print("    heurté vers ", p.snappedf(0.1))
+		life = g.state.health
+		still += 1
+		if still >= 90:
+			if g.at().distance_to(last) < 0.5:
+				stuck += 1
+				side = -side
+				dodge = 50
+				if verbose:
+					print("    bloqué vers ", p.snappedf(0.1), " but ", t.snappedf(0.1))
+					_around(g.hero.global_transform.translated_local(Vector3.ZERO), 7.0)
+				if stuck > 60:
+					break
+			last = g.at()
+			still = 0
+	g.controls.bot = {}
+	return false
+
+
+## Ce que rencontrerait un pas dans cette direction : 0 rien, 1 obstacle à 1,3 m, 2 tout près.
+func _hit(p: Vector3, a: float) -> float:
+	var f := Vector3(sin(a), 0, cos(a))
+	for k: float in [0.55, 1.0, 1.5]:
+		var q := p + f * k
+		for o in g.world.crowd.peds:
+			if not o.dead and absf(o.pos.y - q.y) < 1.5 and Vector2(o.pos.x - q.x, o.pos.z - q.z).length() < 0.56:
+				return 2.2 - k
+		for id: String in g.cast.people:
+			var w := g.cast.at(id)
+			if absf(w.y - q.y) < 1.5 and Vector2(w.x - q.x, w.z - q.z).length() < 0.5:
+				return 2.2 - k
+		if g.room == "":
+			for c in g.world.traffic.cars:
+				var e: Vector3 = (c.xf as Transform3D).affine_inverse() * q
+				if absf(e.x) < c.w * 0.5 + 0.35 and e.z < (c.wb + c.fo + c.ro) * 0.5 + 0.4 + c.v * 1.3 and e.z > -(c.wb + c.fo + c.ro) * 0.5 - 0.4 and absf(e.y) < 2.0:
+					return 2.2 - k
+		var s := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, q + Vector3.UP * 0.6, 1)
+		if not g.get_world_3d().direct_space_state.intersect_ray(s).is_empty():
+			return 2.2 - k
+	return 0.0
+
+
+## Attend que l'action attendue soit proposée, puis appuie.
+func press(label: String, key := "act") -> bool:
+	var find := func() -> bool:
+		var q: Dictionary = g.hud.prompt if key == "act" else g.act2
+		return not q.is_empty() and (q.label as String).contains(label)
+	if not await until(find, 4.0):
+		check(false, "action « %s » non proposée (vu : %s)" % [label, g.hud.prompt.get("label", "rien") if key == "act" else g.act2.get("label", "rien")])
+		return false
+	g.controls.hit(key)
+	await frames(2)
+	return true
+
+
+func talked(seconds := 40.0) -> bool:
+	await until(func() -> bool: return g.mode == Game.TALK, 1.5)
+	return await until(func() -> bool: return g.mode == Game.PLAY, seconds)
+
+
+# ---------- au volant ----------
+## Conduit jusqu'à « reach » mètres du but en suivant la route, sans rentrer dans les autres.
+func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
+	var r := g.ride
+	if r == null:
+		return false
+	var n := int(seconds * 60.0)
+	var still := 0
+	var back := 0
+	var path := g.route.drive(g.at(), to, r.global_basis.z)
+	var where := g.at()
+	var wait := 0
+	while n > 0 and g.ride == r:
+		n -= 1
+		var p := r.global_position
+		var left := Vector2(p.x - to.x, p.z - to.z).length()
+		var v := r.fwd_speed
+		if left < reach and absf(v) < 0.6:
+			g.controls.bot = {}
+			return true
+		var a := Route.along(path, p)
+		if a[1] > 14.0:
+			path = g.route.drive(p, to, r.global_basis.z)
+			a = Route.along(path, p)
+		var i: int = a[0]
+		var ahead := 4.0 + maxf(v, 0.0) * 0.55
+		var q := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), Vector2(path[i].x, path[i].z), Vector2(path[mini(i + 1, path.size() - 1)].x, path[mini(i + 1, path.size() - 1)].z))
+		var t := Vector3(q.x, p.y, q.y)
+		var bend := 0.0
+		var j := i + 1
+		var room := ahead
+		var d0 := Vector2.ZERO
+		while j < path.size():                     # avance de « ahead » mètres le long du trajet
+			var e := Vector2(path[j].x - t.x, path[j].z - t.z)
+			if d0 == Vector2.ZERO and e.length() > 0.1:
+				d0 = e.normalized()
+			if e.length() >= room:
+				t += Vector3(e.x, 0, e.y).normalized() * room
+				break
+			room -= e.length()
+			t = path[j]
+			j += 1
+		var far := t
+		if j < path.size() - 1:
+			far = path[j + 1]
+		var f := r.global_basis.z
+		var l := r.global_transform.affine_inverse() * t
+		var ang := atan2(l.x, l.z)
+		var l2 := r.global_transform.affine_inverse() * far
+		bend = maxf(absf(ang), absf(atan2(l2.x, maxf(l2.z, 0.01))) * 0.7)
+		var want := clampf(top - bend * 9.0, 2.4, top)
+		want = minf(want, sqrt(maxf(0.0, 2.0 * 2.2 * (maxf(a[2], left) - 1.0))))
+		if left < reach * 0.7:
+			want = 0.0
+		var gap := _front(r)
+		want = minf(want, maxf(0.0, (gap - 3.2) * 0.9))
+		var c := {steer = clampf(-ang * 2.1, -1.0, 1.0), gas = 0.0, brake = 0.0, hand = false}
+		if back > 0:
+			back -= 1
+			c.steer = -c.steer
+			c.brake = 0.7
+		elif v < want - 0.3:
+			c.gas = clampf((want - v) * 0.5, 0.15, 0.85)
+		elif v > want + 0.4:
+			c.brake = clampf((v - want) * 0.35, 0.05, 1.0)
+		if want <= 0.05 and v < 0.3 and back <= 0:
+			c.brake = 0.0
+			c.hand = true
+		g.controls.bot = c
+		await frames(1)
+		still += 1
+		if still >= 240:
+			if r.global_position.distance_to(where) < 0.8:
+				if gap < 4.5 and wait < 4:         # derrière une voiture arrêtée : on patiente
+					wait += 1
+				else:
+					stuck += 1
+					back = 90
+					wait = 0
+					if verbose:
+						print("    voiture bloquée vers ", p.snappedf(0.1), " cap ", snappedf(rad_to_deg(atan2(f.x, f.z)), 1), " écart au trajet ", snappedf(a[1], 0.1), " devant ", snappedf(gap, 0.1), " visé ", t.snappedf(0.1), " vitesse voulue ", snappedf(want, 0.1), " commandes ", c, " roues au sol ", r.on_ground, " inclinaison ", snappedf(rad_to_deg(r.global_basis.y.angle_to(Vector3.UP)), 1))
+						for o in r.get_colliding_bodies():
+							print("       touche ", o.name, " ", o.collision_layer, " ", o.global_position.snappedf(0.1))
+						_around(r.global_transform, 14.0)
+			else:
+				wait = 0
+			where = r.global_position
+			still = 0
+	g.controls.bot = {}
+	return false
+
+
+func _around(x: Transform3D, far: float) -> void:
+	for o in g.world.traffic.cars:
+		var u: Vector3 = x.affine_inverse() * (o.xf as Transform3D).origin
+		if u.length() < far:
+			print("       voiture %s à %.1f / %.1f, voie %d (%d) s %.1f / %.1f, v %.1f, attend %.1f, %s" % [Fleet.MODELS[o.model], u.x, u.z, o.lane, g.world.roads.kind[o.lane], o.s, g.world.roads.lane_len[o.lane], o.v, o.wait, o.why])
+
+
+## Distance libre devant le véhicule (autres voitures et passants).
+func _front(r: Ride) -> float:
+	var m := r.global_transform.affine_inverse()
+	var best := 99.0
+	for c in g.world.traffic.cars:
+		var q: Vector3 = m * (c.xf as Transform3D).origin
+		if q.z < -2.0 or q.z > 30.0 or absf(q.x) > 8.0 or absf(q.y) > 3.0:
+			continue
+		var hl: float = (c.wb + c.fo + c.ro) * 0.5
+		for i in 9:                                    # contour de l'autre voiture
+			for sx: float in [-0.5, 0.5]:
+				var e: Vector3 = m * ((c.xf as Transform3D) * Vector3(c.w * sx, 0, hl * (i / 4.0 - 1.0)))
+				if e.z > r.length * 0.5 - 0.4 and absf(e.x) < r.width * 0.5 + 0.25:
+					best = minf(best, e.z - r.length * 0.5)
+	for d in g.world.crowd.peds:
+		var q := m * d.pos
+		if q.z > 0.0 and q.z < 16.0 and absf(q.x) < 1.3 and absf(q.y) < 2.0:
+			best = minf(best, q.z - r.length * 0.5 - 0.4)
+	return best

@@ -161,7 +161,7 @@ func _make_places() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 4417
 	for l in roads.ped_len.size():             # groupes qui discutent, là où le trottoir est large
-		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 7.0 or r.randf() > 0.34:
+		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 7.0 or r.randf() > 0.34 or roads.blocked(l):
 			continue
 		var s := roads.ped_len[l] * r.randf_range(0.35, 0.65)
 		var q := _room(l, s)
@@ -371,7 +371,7 @@ func _choose(d: Ped, no_cross := false) -> void:
 		var k := roads.ped_kind[l]
 		if no_cross and k in [1, 2]:
 			continue
-		var w: float = [1.0, 0.45, 0.25, 0.8][k]
+		var w: float = [1.0, 0.45, 0.25, 0.8][k] * (0.002 if roads.blocked(l) else 1.0)
 		tot += w
 		if rng.randf() * tot < w:
 			d.nxt = l
@@ -387,7 +387,7 @@ func _spawn(near: float, far: float, hidden: bool) -> bool:
 		return false
 	for t in 14:
 		var l := L[rng.randi() % L.size()]
-		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 2.0:
+		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 2.0 or roads.blocked(l):
 			continue
 		var s := rng.randf() * roads.ped_len[l]
 		var p := roads.ped_at(l, s)
@@ -419,9 +419,7 @@ func _seen(p: Vector3) -> bool:
 
 
 func _drop(d: Ped) -> void:
-	if d.on_cross >= 0:
-		traffic.busy[d.on_cross] = maxi(0, int(traffic.busy.get(d.on_cross, 0)) - 1)
-		d.on_cross = -1
+	d.on_cross = -1
 	d.dead = true
 
 
@@ -493,7 +491,10 @@ func step(dt: float) -> void:
 		populate()
 		peds = peds.filter(func(d: Ped) -> bool: return not d.dead)
 	_grid.clear()
+	traffic.busy.clear()                      # passages occupés, recomptés à chaque fois : aucun oubli possible
 	for d in peds:
+		if d.on_cross >= 0 and not d.dead:
+			traffic.busy[d.on_cross] = int(traffic.busy.get(d.on_cross, 0)) + 1
 		var c := Vector2i(int(floor(d.pos.x * 0.5)), int(floor(d.pos.z * 0.5)))
 		if not _grid.has(c):
 			_grid[c] = []
@@ -567,21 +568,19 @@ func _walk(d: Ped, dt: float) -> void:
 	if left < 0.75 and roads.ped_kind[d.nxt] in [1, 2] and d.nxt != d.link:
 		if d.on_cross != d.nxt:                # au bord : attend un vrai créneau
 			hold = true
+			d.on_cross = -1                    # déjà sur le trottoir d'en face : libère le passage qu'il quitte
 			if left < 0.35 or d.v < 0.2:
 				d.wait += dt
-				if d.wait > 0.35 and _tick % 4 == 0 and traffic.clear_to_cross(d.nxt):
-					if d.on_cross >= 0:
-						traffic.busy[d.on_cross] = maxi(0, int(traffic.busy.get(d.on_cross, 0)) - 1)
+				if d.wait > 0.35 and _tick % 4 == 0 and traffic.clear_to_cross(d.nxt, d.wait):
 					d.on_cross = d.nxt
 					traffic.busy[d.nxt] = int(traffic.busy.get(d.nxt, 0)) + 1
 					hold = false
 					d.wait = 0.0
-				elif d.wait > 12.0:
+				elif d.wait > 22.0:
 					_choose(d, true)
 					d.wait = 0.0
 	if d.s >= len - 0.05 and not hold:
-		if d.on_cross == d.link:
-			traffic.busy[d.link] = maxi(0, int(traffic.busy.get(d.link, 0)) - 1)
+		if d.on_cross == d.link and d.nxt != d.link:
 			d.on_cross = -1
 		d.s = maxf(d.s - len, 0.0)
 		d.link = d.nxt
@@ -641,7 +640,10 @@ func _walk(d: Ped, dt: float) -> void:
 	var tan := _along(d.link, d.dir, minf(d.s + 0.5, len), d.side) - here
 	tan.y = 0.0
 	if tan.length_squared() > 0.0004:
-		d.s += clampf((d.pos - here).dot(tan.normalized()), -0.1, 0.4)
+		var got := clampf((d.pos - here).dot(tan.normalized()), -0.1, 0.4)
+		if left < 1.1 and not hold:            # il coupe le virage : le trajet avance quand même, sinon il tournerait sur place
+			got = maxf(got, d.v * dt * 0.6)
+		d.s += got
 	else:
 		d.s += d.v * dt
 	d.y = roads.ped_at(d.link, clampf(d.s if d.dir > 0 else len - d.s, 0.0, len)).y if not (ground.is_valid() and d.pos.distance_squared_to(eye.origin) < 300.0) else d.y

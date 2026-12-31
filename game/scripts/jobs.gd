@@ -15,7 +15,7 @@ const SIGHTS := {
 }
 const FARES := [
 	{name = "la Gare", at = Vector3(-140, 4, -655)}, {name = "la Place de l'Indépendance", at = Vector3(-60, 18, -40)}, {name = "le marché Kermel", at = Vector3(300, 13, -90)},
-	{name = "le marché Sandaga", at = Vector3(-604, 25, -90)}, {name = "la Cathédrale", at = Vector3(-616, 29, 386)}, {name = "l'Hôtel de Ville", at = Vector3(-14, 11, -288)},
+	{name = "le marché Sandaga", at = Vector3(-604, 25, -90)}, {name = "la Cathédrale", at = Vector3(-616, 29, 386)}, {name = "l'Hôtel de Ville", at = Vector3(-9, 11.8, -276.6)},
 	{name = "la mosquée de l'avenue", at = Vector3(-303, 27, 178)}, {name = "la gare maritime", at = Vector3(110, 4, -500)}, {name = "l'Institut français", at = Vector3(-398, 27, 152)},
 ]
 const CLIENTS := ["Une dame pressée", "Un étudiant", "Un commerçant", "Une infirmière", "Un monsieur en costume", "Une vendeuse", "Un touriste", "Un professeur"]

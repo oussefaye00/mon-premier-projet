@@ -29,7 +29,12 @@ class Car:
 	var horn := 0.0
 	var blink := 0
 	var why := ""             # raison de l'arrêt (contrôles)
+	var by := -1              # mouvement ou voie en cause
 	var body: AnimatableBody3D
+	var shift := 0.0          # écart latéral (+ à droite) pour contourner le joueur : essieu avant, essieu arrière, visé
+	var shift_b := 0.0
+	var aim := 0.0
+	var think := 0.0
 
 const ACC := 1.7
 const BRAKE := 2.6
@@ -54,15 +59,20 @@ var night := false
 var busy := {}                     # passage piéton -> nombre de personnes engagées
 var link_hits := {}                # passage piéton -> [[voie, distance], ...]
 var stops_on := {}                 # voie -> [[distance, arrêt], ...]
+var mine: Array = []               # mouvements de carrefour réservés au joueur
 var obstacles: Array = []          # [position, rayon, vitesse] : joueur à pied, véhicule du joueur
 var rng := RandomNumberGenerator.new()
 var paused := false
+var fits: Callable                 # (position, direction, demi-largeur) -> la chaussée est-elle libre ?
+var _sib := {}
 var _occ := {}
 var _users := {}
 var _req := {}
 var _sig := MultiMeshInstance3D.new()
 var _bodies: Array[AnimatableBody3D] = []
 var _refill := 0.0
+var _long := {}                    # mouvement -> dernier instant où une voiture y attendait depuis longtemps
+var _cars_turn := {}               # passage piéton -> instant jusqu'auquel c'est au tour des voitures
 
 
 func _ready() -> void:
@@ -243,6 +253,8 @@ func clear() -> void:
 		_remove(c)
 	cars.clear()
 	_users.clear()
+	_cars_turn.clear()
+	_long.clear()
 
 
 # ---------- itinéraire ----------
@@ -316,6 +328,21 @@ func _recycle() -> void:
 		populate(70.0, 230.0, true)
 
 
+## Autres mouvements partant de la même voie : [mouvement, distance jusqu'à laquelle les deux tracés se touchent].
+func _siblings(l: int, from: int) -> Array:
+	if _sib.has(l):
+		return _sib[l]
+	var o: Array = []
+	for m in roads.nexts(from):
+		if m != l and roads.kind[m] == 1:
+			var s := 0.0
+			while s < minf(roads.lane_len[l], roads.lane_len[m]) and roads.at(l, s).distance_to(roads.at(m, s)) < 1.95:
+				s += 0.5
+			o.append([m, s])
+	_sib[l] = o
+	return o
+
+
 func _drive(c: Car, dt: float) -> void:
 	var lim := roads.speed[c.lane] * c.mood
 	var front := c.s + c.fo
@@ -358,14 +385,26 @@ func _drive(c: Car, dt: float) -> void:
 				room = g
 				lead = o.v
 				c.why = "file"
+		# un véhicule parti de la même voie vers une autre sortie occupe encore l'espace commun
+		if k >= 0 and roads.kind[l] == 1:
+			for q: Array in _siblings(l, c.lane if k == 0 else c.plan[k - 1]):
+				for o: Car in _occ.get(q[0], []):
+					if o != c and o.s - o.wb - o.ro < q[1]:
+						var g := off + o.s - o.wb - o.ro - front
+						if g > -o.wb and g < room:
+							room = g
+							lead = o.v
+							c.why = "file"
 		# passages piétons occupés
 		for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
-			if busy.get(roads.cross_id[i], 0) > 0:
+			var x := roads.cross_id[i]
+			if busy.get(x, 0) > 0:
 				var g := off + roads.cross_s[i] - 2.4 - front
 				if g > -1.4 and g < room and g < look:
 					room = g
 					lead = 0.0
 					c.why = "pieton"
+					_impatient(c, x)
 		# arrêts de bus
 		if c.model in [6, 7, 8] and stops_on.has(l):
 			for q: Array in stops_on[l]:
@@ -393,6 +432,15 @@ func _drive(c: Car, dt: float) -> void:
 				room = g
 				lead = o[2]
 				c.why = "joueur"
+	if c.why == "joueur" and c.v < 0.4 and c.wait > 5.0 and time > c.think and not _red(c):
+		c.think = time + 0.8
+		_go_round(c)
+	elif c.aim != 0.0 and time > c.think and c.why != "joueur":
+		c.think = time + 0.4
+		if _open_way(c, 0.0):
+			c.aim = 0.0
+	if c.aim != 0.0 or absf(c.shift) > 0.2:
+		lim = minf(lim, 3.6)
 	# modèle de poursuite (IDM)
 	var a := ACC * (1.0 - pow(c.v / maxf(lim, 0.1), 4.0))
 	if room < 200.0:
@@ -415,6 +463,8 @@ func _drive(c: Car, dt: float) -> void:
 	var ds := c.v * dt
 	c.s += ds
 	c.spin = fmod(c.spin + ds / c.r, TAU)
+	c.shift = move_toward(c.shift, c.aim, ds * 0.42)
+	c.shift_b += (c.shift - c.shift_b) * clampf(ds / c.wb, 0.0, 1.0)
 	while c.s > roads.lane_len[c.lane]:
 		if c.plan.is_empty():
 			c.s = roads.lane_len[c.lane]
@@ -454,22 +504,43 @@ func _ask(c: Car, k: int, dist: float) -> bool:
 				free = minf(free, o.s - o.wb - o.ro + o.v * 1.5)
 			if free < c.wb + c.fo + c.ro + 1.5:
 				c.why = "sortie pleine"
+				c.by = t
 				return false
 			break
 		i += 1
+	for t in chain:                          # ne s'engage pas si un passage du carrefour est occupé : il bloquerait tout le monde
+		for j in range(roads.cross_first[t], roads.cross_first[t + 1]):
+			var x := roads.cross_id[j]
+			if busy.get(x, 0) > 0:
+				c.why = "pieton"
+				_impatient(c, x)
+				return false
+	if c.wait > 9.0 and dist < 5.0:           # patiente depuis longtemps : les autres le laissent passer
+		for t in chain:
+			_long[t] = time
 	for t in chain:
 		if t in c.grants:
 			continue
 		for j in range(roads.conf_first[t], roads.conf_first[t + 1]):
 			var o := roads.conf_id[j]
+			if o in mine and c.wait < 14.0:
+				c.why = "priorite"
+				c.by = o
+				return false
+			if c.wait < 9.0 and time - float(_long.get(o, -9.0)) < 0.3:
+				c.why = "priorite"
+				c.by = o
+				return false
 			var n: int = _users.get(o, 0)
 			if o in c.grants:
 				n -= 1
 			if n > 0:
 				c.why = "priorite"
+				c.by = o
 				return false
 			if roads.rank[o] > roads.rank[t] and c.wait < 7.0 and time - float(_req.get(o, -9.0)) < 0.12:
 				c.why = "priorite"
+				c.by = o
 				return false
 	if dist < 2.5 + c.v * 2.2:
 		for t in chain:
@@ -482,14 +553,21 @@ func _ask(c: Car, k: int, dist: float) -> bool:
 
 
 ## Distance libre avant de toucher un disque (joueur), en suivant la trajectoire prévue.
+## Quelqu'un collé au flanc ou à l'arrière ne bloque pas la voiture : seul compte ce qui est devant le pare-chocs.
 func _hits(c: Car, p: Vector3, rad: float, look: float) -> float:
+	var q0 := c.xf.affine_inverse() * p
+	if q0.z < c.wb * 0.5 + c.fo - 0.1:
+		return 1e6
 	var l := c.lane
 	var s := c.s
 	var i := 0
 	var d := 0.0
-	var side := c.w * 0.5 + rad + 0.25
+	var side := c.w * 0.5 + rad + (0.25 if rad < 0.6 else 0.07)
 	while d < look + c.fo:
 		var q := roads.at(l, minf(s, roads.lane_len[l]))
+		if c.aim != 0.0 or c.shift != 0.0:
+			var t := roads.dir(l, minf(s, roads.lane_len[l]))
+			q += Vector3(-t.z, 0, t.x) * move_toward(c.shift, c.aim, d * 0.42)
 		if Vector2(q.x - p.x, q.z - p.z).length_squared() < side * side and absf(q.y - p.y) < 3.0:
 			return maxf(d - c.fo - side * 0.6, 0.0)
 		d += 1.2
@@ -503,6 +581,56 @@ func _hits(c: Car, p: Vector3, rad: float, look: float) -> float:
 	return 1e6
 
 
+func _red(c: Car) -> bool:
+	return roads.phase[c.lane] >= 0 and roads.lane_len[c.lane] - c.s < 35.0 and signal_state(roads.node[c.lane], roads.phase[c.lane]) != 2
+
+
+## Le joueur bouche la voie depuis un moment : on le double prudemment, à droite de préférence, sinon à gauche.
+func _go_round(c: Car) -> void:
+	for sh: float in [0.7, 1.3, -0.8, -1.6, -2.4, -3.1]:
+		if _open_way(c, sh):
+			c.aim = sh
+			return
+
+
+## La trajectoire décalée de « sh » mètres est-elle libre sur une quinzaine de mètres ?
+func _open_way(c: Car, sh: float) -> bool:
+	var l := c.lane
+	var s := c.s
+	var i := 0
+	var inv := c.xf.affine_inverse()
+	if sh < -0.5:                            # sur la voie d'en face : personne ne doit arriver
+		for o in cars:
+			var e: Vector3 = inv * o.xf.origin
+			if e.z > 0.0 and e.z < 14.0 + o.v * 4.0 and absf(e.x + sh) < 2.3 and o.xf.basis.z.dot(c.xf.basis.z) < -0.3:
+				return false
+	for d in range(0, 15):
+		var q := roads.at(l, minf(s, roads.lane_len[l]))
+		var t := roads.dir(l, minf(s, roads.lane_len[l]))
+		var k := move_toward(c.shift, sh, d * 0.42)
+		q += Vector3(-t.z, 0, t.x) * k
+		for o: Array in obstacles:
+			var p: Vector3 = o[0]
+			var side: float = c.w * 0.5 + o[1] + 0.1
+			if absf(p.y - q.y) < 3.0 and Vector2(q.x - p.x, q.z - p.z).length_squared() < side * side and (inv * p).z > c.wb * 0.5 + c.fo - 0.1:
+				return false
+		for o in cars:
+			if o != c and o.xf.origin.distance_squared_to(q) < 60.0:
+				var e: Vector3 = o.xf.affine_inverse() * q
+				if absf(e.x) < (o.w + c.w) * 0.5 + 0.15 and absf(e.z) < (o.wb + o.fo + o.ro) * 0.5 + 0.7 and absf(e.y) < 2.0 and (inv * o.xf.origin).z > 0.0:
+					return false
+		if absf(k) > 0.25 and fits.is_valid() and not fits.call(q, t, c.w * 0.5):
+			return false
+		s += 1.0
+		while s > roads.lane_len[l]:
+			if i >= c.plan.size():
+				return true
+			s -= roads.lane_len[l]
+			l = c.plan[i]
+			i += 1
+	return true
+
+
 ## Essieu avant et essieu arrière posés sur la trajectoire : le véhicule tourne comme un vrai.
 func _place(c: Car) -> void:
 	var f := roads.at(c.lane, c.s)
@@ -514,6 +642,11 @@ func _place(c: Car) -> void:
 		b = roads.at(c.prev, maxf(roads.lane_len[c.prev] + bs, 0.0))
 	else:
 		b = f - roads.dir(c.lane, 0.0) * c.wb
+	if absf(c.shift) > 0.001 or absf(c.shift_b) > 0.001:
+		var t := roads.dir(c.lane, c.s)
+		var u := (f - b).normalized()
+		f += Vector3(-t.z, 0, t.x) * c.shift
+		b += Vector3(-u.z, 0, u.x) * c.shift_b
 	var d := f - b
 	if d.length_squared() < 0.01:
 		d = roads.dir(c.lane, c.s)
@@ -528,8 +661,18 @@ func _place(c: Car) -> void:
 	c.xf = Transform3D(Basis(-right, up, d), (f + b) * 0.5 - d * c.zmid)
 
 
-## Un piéton peut-il s'engager ? Vrai si chaque voiture a le temps de freiner sans brusquerie.
-func clear_to_cross(link: int) -> bool:
+## Chacun son tour : quand une voiture attend depuis un moment, les piétons suivants patientent au bord.
+func _impatient(c: Car, x: int) -> void:
+	if c.wait > 2.5 and time > float(_cars_turn.get(x, -9.0)) + 4.0:
+		_cars_turn[x] = time + roads.ped_len[x] / 1.4 + 9.0
+
+
+## Un piéton peut-il s'engager ? Il attend d'abord un vrai créneau ; après « patience » secondes, il s'avance
+## dès que les voitures ont le temps de freiner sans brusquerie.
+func clear_to_cross(link: int, waited := 99.0) -> bool:
+	if time < float(_cars_turn.get(link, -9.0)):
+		return false
+	var need := roads.ped_len[link] / 1.45 + 0.8
 	for h: Array in link_hits.get(link, []):
 		for c in cars:
 			var d := 1e9
@@ -544,12 +687,19 @@ func clear_to_cross(link: int) -> bool:
 						d = o + h[1]
 						break
 					o += roads.lane_len[t]
-					if o > 45.0:
+					if o > 60.0:
 						break
+			if d > 200.0:
+				continue
 			if d < 1.2 and c.v > 0.15 or d < c.v * c.v / (2.0 * 2.0) + 2.4 and c.v > 0.5:
 				return false
 			if d > -9.0 and d < 0.8:
 				return false
+			if waited < 9.0:
+				if c.v > 0.5 and d < c.v * need:                 # elle arrive avant qu'il ait fini
+					return false
+				if c.v <= 0.5 and d < 14.0 and c.why != "feu":   # elle repart d'un instant à l'autre
+					return false
 	return true
 
 

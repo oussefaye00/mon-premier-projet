@@ -33,7 +33,6 @@ var odometer := 0.0
 var lat_g := 0.0
 var long_g := 0.0
 var driver: Person
-var guests: Array[Person] = []
 var limit := 1.0                     # accélérateur bridé par l'état du joueur ou une mission
 var _w: Array = []
 var _comp: Array[float] = [0.0, 0.0, 0.0, 0.0]

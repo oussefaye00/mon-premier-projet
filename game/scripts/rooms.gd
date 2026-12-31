@@ -559,8 +559,8 @@ func actions(p: Vector3, _f: Vector3) -> Array:
 		return out
 	var l := p - Vector3(0, HIGH, 0)
 	var z: Vector3 = INFO[here].size
-	if l.z > z.z * 0.5 - 1.35 and absf(l.x) < 1.0:
-		out.append({label = "Sortir", icon = "logout", d = 0.7, fn = leave})
+	if l.z > z.z * 0.5 - 1.6 and absf(l.x) < 1.0:
+		out.append({label = "Sortir", icon = "logout", d = 0.7 if _f.z < 0.3 else -0.4, fn = leave})
 	match here:
 		"chambre":
 			if l.x < -z.x * 0.5 + 1.9 and l.z < 0.9:

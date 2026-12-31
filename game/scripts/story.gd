@@ -6,7 +6,7 @@ const DONE := 99
 const QUESTS := {
 	train = {title = "Le train du matin", main = true, icon = "train", steps = ["Trouve Tata Coumba, la vendeuse de café, devant la gare", "Porte le thermos au Vieux Sarr avant qu'il ne refroidisse"],
 		about = "Tonton Ibou ne répond plus depuis trois jours. Il t'avait dit : « Si tu es perdu, demande Tata Coumba, devant la gare. »", end = "Tata Coumba et le Vieux Sarr croient à l'innocence d'Ibou. Il a confié les clés de son taxi à Pape."},
-	cles = {title = "Les clés du taxi", main = true, icon = "key", steps = ["Demande les clés à Pape, à l'arrêt de l'Hôtel de Ville", "Retrouve le taxi d'Ibou, rue Ismaïla Guèye", "Passe prendre Sokhna devant l'Hôtel de Ville", "Conduis Sokhna à la Cathédrale, sans la secouer"],
+	cles = {title = "Les clés du taxi", main = true, icon = "key", steps = ["Demande les clés à Pape, à l'arrêt de l'Hôtel de Ville", "Retrouve le taxi d'Ibou, rue Ismaïla Guèye", "Passe prendre Sokhna en face de l'Hôtel de Ville", "Conduis Sokhna à la Cathédrale, sans la secouer"],
 		about = "Ibou a garé son taxi derrière la Chambre de Commerce, puis il est parti à pied, vers la mer.", end = "Sur la photo de Sokhna, Ibou donne une feuille à une dame qui porte un mètre de couturière autour du cou. C'était au marché Kermel."},
 	page = {title = "La page déchirée", main = true, icon = "receipt_long", steps = ["Interroge trois vendeurs autour du marché Kermel", "Va à l'atelier de Maïmouna, face au marché Sandaga", "Lis la page dans ton carnet", "Rapporte la page à Tata Coumba"],
 		about = "Une couturière a reçu une feuille des mains d'Ibou. Quelqu'un, au marché Kermel, doit la connaître.", end = "La page prouve qu'Ibou a mis son propre argent dans la tontine. La suite du carnet se trouve à la Médina."},
@@ -19,7 +19,7 @@ const COUMBA := Vector3(-143.6, 4.1, -638.1)
 const COUMBA_ROT := -1.94
 const SARR := Vector3(-20.6, 17.1, -120.0)
 const PAPE := Vector3(-41.6, 12.7, -266.0)
-const SOKHNA := Vector3(-12.4, 10.9, -289.8)
+const SOKHNA := Vector3(-9.0, 11.8, -276.6)
 const CATH := Vector3(-616.0, 29.3, 384.0)
 const TAXI := Vector3(-145.16, 20.17, -74.49)       # rue Ismaïla Guèye, contre le trottoir
 const TAXI_YAW := 1.613
@@ -117,7 +117,7 @@ func place() -> void:
 	if not c.has("pape"):
 		c.put("pape", _floor(PAPE), 2.6, "")
 	var s := SOKHNA
-	var yaw := 0.35
+	var yaw := 2.82                          # elle regarde la façade de l'Hôtel de Ville
 	if q("cles") >= 3:
 		s = CATH
 		yaw = 3.3
@@ -129,7 +129,7 @@ func place() -> void:
 
 func _floor(p: Vector3) -> Vector3:
 	if g.world.city.is_near(p):
-		var y := g.world.ground_y(p + Vector3(0, 0.6, 0), 1.5, 4.0)
+		var y := g.world.ground_y(p, 1.1, 4.0)          # part de la taille : on ne se pose pas sur un parasol
 		if not is_nan(y):
 			return Vector3(p.x, y, p.z)
 	return p
@@ -660,7 +660,7 @@ func _pape_first() -> void:
 	s.give("cles")
 	g.sound.play("clef", -5.0)
 	await _s("pape", "Voilà les clés. Le taxi est rue Ismaïla Guèye, collé au trottoir. Doucement avec lui, il est plus vieux que moi.")
-	await _s("pape", "Et une étudiante le cherche aussi, ton oncle. Sokhna. Elle attend devant l'Hôtel de Ville, avec un appareil photo. Elle dit qu'elle a une photo de lui.")
+	await _s("pape", "Et une étudiante le cherche aussi, ton oncle. Sokhna. Elle attend en face de l'Hôtel de Ville, avec un appareil photo. Elle dit qu'elle a une photo de lui.")
 	_taxi()
 	step("cles", 1)
 

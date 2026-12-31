@@ -110,7 +110,7 @@ func tick(dt: float) -> void:
 		toasts[i][4] += dt
 		if toasts[i][3] <= 0.0:
 			toasts.remove_at(i)
-	if not banner.is_empty():
+	if not banner.is_empty() and g.mode != Game.TALK:
 		banner.t += dt
 		if banner.t > banner.time:
 			banner = {}
@@ -287,7 +287,7 @@ func _bubbles(cam: Camera3D) -> void:
 	var fs := int(19 * Ui.big)
 	for q: Array in list.slice(maxi(0, list.size() - 5)):
 		var a: float = q[3] * clampf((15.0 - q[0]) * 0.4, 0.0, 1.0)
-		var sz := f.get_multiline_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, 270, fs)
+		var sz := f.get_multiline_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, 272, fs)
 		var c := cam.unproject_position(q[1])
 		var r := Rect2(c + Vector2(-sz.x * 0.5 - 13, -sz.y - 32), sz + Vector2(26, 16))
 		r.position.x = clampf(r.position.x, safe.position.x + 6, maxf(safe.end.x - r.size.x - 6, 6))
@@ -339,7 +339,7 @@ func _objective(vp: Vector2) -> void:
 	var dist := "" if goal_dist < 0.0 else _far(goal_dist)
 	var room := vp.x - 2.0 * maxf(safe.position.x + 16 + R * 2 + 210, 420.0)
 	var w := minf(f.get_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, room)
-	var sz := f.get_multiline_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, w + 2, fs)
+	var sz := f.get_multiline_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, w + 4, fs)
 	var pop := clampf(_goal_t * 3.0, 0.0, 1.0)
 	var glow := clampf(1.6 - _goal_t * 0.5, 0.0, 1.0)
 	var r := Rect2(vp.x * 0.5 - sz.x * 0.5 - 18, safe.position.y + 12 - 60 * (1.0 - ease(pop, 0.3)), sz.x + 36, sz.y + 40)
@@ -403,13 +403,13 @@ func _messages(vp: Vector2) -> void:
 	if not hint.is_empty() and g.mode == Game.PLAY:
 		var f := Ui.font("text", 500)
 		var fs := int(22 * Ui.big)
-		var sz := f.get_multiline_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, 520, fs)
+		var sz := f.get_multiline_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, 524, fs)
 		var a := minf(clampf(hint.t * 2.0, 0.0, 1.0), clampf(hint.age * 4.0, 0.0, 1.0))
 		var r := Rect2(vp.x * 0.5 - sz.x * 0.5 - 40, safe.end.y - 170 - sz.y, sz.x + 80, sz.y + 28)
 		_pill(live, r, Color(Ui.BLUE, 0.92 * a), 16)
 		_icon(live, r.position + Vector2(14, 22 + sz.y * 0.5), hint.icon, 32, Color(Ui.YELLOW, a), 0)
 		live.draw_multiline_string(f, r.position + Vector2(58, 14 + f.get_ascent(fs)), hint.text, HORIZONTAL_ALIGNMENT_LEFT, 524, fs, -1, Color(Ui.CREAM, a))
-	if not banner.is_empty():
+	if not banner.is_empty() and g.mode != Game.TALK:
 		var a := minf(clampf((banner.time - banner.t) * 2.0, 0.0, 1.0), clampf(banner.t * 3.0, 0.0, 1.0))
 		var w := maxf(Ui.font("title").get_string_size(banner.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x, Ui.font("label", 600).get_string_size(banner.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x) + 120
 		var h := 128.0
