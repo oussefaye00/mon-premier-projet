@@ -216,6 +216,43 @@ def kiosk(r):
     return m
 
 
+def cantine(r):
+    """Échoppe de marché en tôle peinte, ouverte devant (vers +Z), avec comptoir et marchandises suspendues."""
+    m = Mesh(); u = cell("tole"); c = [(112, 156, 196), (120, 176, 140), (214, 170, 110), (206, 120, 96), (190, 194, 198), (232, 206, 120)][int(r.integers(6))]; w, d = 3.0, 2.3
+    for x in (-w / 2, w / 2): m.box((x, 1.2, -.15), (.05, 2.4, d - .3), c, TX, uv=u, faces="xX", ao=.25)
+    m.box((0, 1.2, -d / 2), (w, 2.4, .05), c, TX, uv=u, faces="zZ", ao=.25); m.box((0, .5, .82), (w - .1, 1.0, .06), tuple(int(v * .92) for v in c), TX, uv=u, faces="zZ", ao=.3); m.box((0, 1.02, .82), (w - .06, .05, .62), WOOD)
+    a, b = 2.36, 2.72; z0, z1 = -d / 2 - .15, d / 2 + .75; q = [(-w / 2 - .18, a, z0), (w / 2 + .18, a, z0), (w / 2 + .18, b, z1), (-w / 2 - .18, b, z1)]; uv = [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]; t = (196, 190, 182, 255)
+    n = np.array([0, z1 - z0, -(b - a)]); n /= np.linalg.norm(n); m.quad(q[3], q[2], q[1], q[0], n, uv[::-1], t, TX); m.quad(q[0], q[1], q[2], q[3], -n, uv, (112, 106, 100, 255), TX)
+    for x in (-w / 2, w / 2): m.tube((x, 0, z1 - .12), (x, b - .02, z1 - .12), .035, .035, WOOD, sides=5, caps=False)
+    kind = int(r.integers(4)); col = lambda: PAIR[int(r.integers(6))][int(r.integers(2))]
+    for i in range(6):                                   # ce qui pend au fond et sur les côtés
+        g = cell(f"wax{int(r.integers(8))}"); m.box((-1.2 + i * .48, 1.55, -d / 2 + .07), (.44, 1.25, .03), W3, TX, uv=g, faces="Z")
+    for i in range(7):                                   # marchandises du comptoir
+        x = -1.2 + i * .4
+        if kind == 0: m.box((x, 1.10, .80), (.13, .10, .28), col(), rot=.1); m.box((x + .15, 1.10, .80), (.13, .10, .28), col(), rot=.05)       # chaussures
+        elif kind == 1: h = .10 + .18 * r.random(); m.box((x, 1.045 + h / 2, .80), (.34, h, .42), W3, TX, uv=cell(f"wax{int(r.integers(8))}"))   # tissus pliés
+        elif kind == 2: m.lathe([(.10, 1.05), (.15, 1.10), (.16, 1.26), (.13, 1.27), (0, 1.24)], col(), sides=7, at=(x, 0, .8))                  # bassines
+        else: m.box((x, 1.045 + .13, .80), (.30, .26, .30), W3, TX, uv=cell(["sac_riz", "carton", "epices", "oignons"][int(r.integers(4))]))     # épicerie
+    for i in range(5):                                   # sacs et paniers accrochés sous l'auvent
+        x = -1.15 + i * .57; h = b - .55 - .1 * r.random(); m.box((x, h, z1 - .3), (.26, .32, .12), col(), rot=.2 * (r.random() - .5)); m.tube((x, h + .16, z1 - .3), (x, b - .08, z1 - .3), .008, .008, DARK, sides=3, caps=False)
+    if r.random() < .7: m.box((0, b + .16, z1 - .02), (2.3, .5, .03), W3, TX, uv=cell(str(r.choice(SIGNS["g_tissus"] + SIGNS["g_boutique"] + SIGNS["g_phone"]))), faces="zZ")
+    return m
+
+
+def stall_craft(r):
+    """Vannerie tressée et djembés, sous un parasol."""
+    m = Mesh(); m.box((0, .012, 0), (2.5, .024, 1.5), W3, TX, uv=cell("natte"), faces="Y"); CL = [(214, 170, 96), (206, 44, 38), (28, 128, 78), (24, 84, 158), (236, 120, 36), (120, 44, 96), (240, 232, 210)]
+    for i, (x, z, R, h) in enumerate(((-.95, -.35, .27, .62), (-.42, -.42, .23, .50), (.08, -.40, .28, .70), (-.98, .30, .20, .30), (-.52, .34, .24, .22), (-.05, .32, .18, .34))):
+        a, b = (CL[k] for k in r.choice(7, 2, replace=False)); n = 5
+        for j in range(n):                               # bandes de couleur tressées
+            y0, y1 = .03 + h * j / n, .03 + h * (j + 1) / n; f = lambda y: R * (.82 + .26 * np.sin(np.pi * min(1, (y - .03) / h) * .8)); m.lathe([(f(y0), y0), (f(y1), y1)], a if j % 2 else b, sides=9, at=(x, 0, z))
+        if i < 3: m.lathe([(R * 1.02, h + .03), (R * .6, h + .15), (.04, h + .22), (0, h + .26)], a, sides=9, at=(x, 0, z))     # couvercle
+        else: m.lathe([(R * .95, h + .02), (0, h * .55)], tuple(int(v * .5) for v in b), sides=9, at=(x, 0, z))
+    for x, z, k in ((.62, -.30, 1.0), (1.02, -.12, .85), (.68, .26, .72)):
+        m.lathe([(.13 * k, .02), (.10 * k, .20 * k), (.095 * k, .30 * k), (.18 * k, .46 * k), (.185 * k, .60 * k)], (112, 70, 40), sides=9, at=(x, 0, z)); m.lathe([(.187 * k, .52 * k), (.19 * k, .58 * k)], CL[int(r.integers(7))], sides=9, at=(x, 0, z)); m.lathe([(.185 * k, .60 * k), (0, .605 * k)], (240, 230, 208), sides=9, at=(x, 0, z))
+    a, b = PAIR[int(r.integers(6))]; umbrella(m, .1, -.75, 2.25, 1.5, a, b); return m
+
+
 def billboard(r):
     m = Mesh()
     for x in (-1.7, 1.7): m.box((x, 1.6, 0), (.16, 3.2, .16), METAL)

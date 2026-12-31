@@ -171,7 +171,7 @@ func start_cafe() -> bool:
 	var from := g.at()
 	for p in c.places:
 		var d := p.pos.distance_to(from)
-		if d > 35.0 and d < 330.0 and not c.reserved.has(p.id) and p.kind in [Crowd.BENCH, Crowd.KIOSK, Crowd.SHELTER, Crowd.MAT, Crowd.FRUIT, Crowd.CLOTH]:
+		if d > 35.0 and d < 330.0 and not c.reserved.has(p.id) and p.kind in [Crowd.BENCH, Crowd.KIOSK, Crowd.SHELTER, Crowd.MAT, Crowd.FRUIT, Crowd.CLOTH, Crowd.SHACK]:
 			list.append(p)
 	if list.size() < 3:
 		return false
@@ -199,7 +199,7 @@ func start_cafe() -> bool:
 
 
 func _who(p: Crowd.Place) -> String:
-	return {Crowd.BENCH: "la personne assise sur le banc", Crowd.KIOSK: "la personne du kiosque", Crowd.SHELTER: "la personne à l'arrêt de bus", Crowd.MAT: "la personne assise près de sa natte", Crowd.FRUIT: "la vendeuse de fruits", Crowd.CLOTH: "la personne qui vend des tissus"}.get(p.kind, "ton client")
+	return {Crowd.BENCH: "la personne assise sur le banc", Crowd.KIOSK: "la personne du kiosque", Crowd.SHELTER: "la personne à l'arrêt de bus", Crowd.MAT: "la personne assise près de sa natte", Crowd.FRUIT: "la vendeuse de fruits", Crowd.CLOTH: "la personne qui vend des tissus", Crowd.SHACK: "la personne qui tient la cantine"}.get(p.kind, "ton client")
 
 
 func _cafe(dt: float) -> void:
@@ -273,7 +273,7 @@ func _new_fare() -> void:
 		if n[0] < 0 or r.ped_len[n[0]] < 9.0:
 			continue
 		var stand := r.ped_at(n[0], n[1])
-		var l := r.nearest_lane(stand, 12.0)
+		var l := r.nearest_lane(stand, 12.0, true)
 		if l[0] < 0 or l[2] > 7.5 or l[1] < 5.0 or l[1] > r.lane_len[l[0]] - 5.0 or r.open[l[0]] == 0:
 			continue
 		var at := r.at(l[0], l[1])

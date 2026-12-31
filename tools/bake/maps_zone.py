@@ -38,7 +38,7 @@ for k, x, y, z, rot, sc in S["trees"]: splat(sh, x, y, dict(cailcedrat=5.2, neem
 for p in S["parked"]:
     for d in (-1.2, 0, 1.2): splat(sh, p[1] + np.cos(p[4]) * d, p[2] + np.sin(p[4]) * d, 1.55, .72)
 for i in S["items"]:
-    r = dict(kiosk=1.8, stall_fruit=1.7, stall_cloth=1.9, cafe_cart=1.1, bus_shelter=2.2, planter=.9, bench=1.0, parasol_table=1.6).get(i[0])
+    r = dict(kiosk=1.8, stall_fruit=1.7, stall_cloth=1.9, cafe_cart=1.1, bus_shelter=2.2, planter=.9, bench=1.0, parasol_table=1.6, cantine=2.4, stall_craft=1.6).get(i[0])
     if r: splat(sh, i[1], i[2], r, .5)
 ao = np.clip(ao * (1 - sh), 0, 1)
 lamp = np.zeros((N, N), "f4")

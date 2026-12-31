@@ -42,7 +42,7 @@ TK = TR.kinds()
 
 def model(kind, seed):
     """Modèle d'objet, avec quelques variantes par type pour limiter la répétition."""
-    var = dict(stall_fruit=8, stall_cloth=8, stall_mat=9, cafe_cart=3, kiosk=8, billboard=6, bus_shelter=5, planter=4, parasol_table=6, rock=8, bollard=2).get(kind, 1)
+    var = dict(stall_fruit=8, stall_cloth=8, stall_mat=9, cafe_cart=3, kiosk=8, billboard=6, bus_shelter=5, planter=4, parasol_table=6, rock=8, bollard=2, cantine=10, stall_craft=5).get(kind, 1)
     k = (kind, int(seed) % var)
     if k not in _cache:
         f = dict(bin=P.bin_, crane=P.crane).get(kind) or getattr(P, kind)

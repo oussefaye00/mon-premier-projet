@@ -38,11 +38,12 @@ zext = box(ZONE[0] - 128, ZONE[1] - 128, ZONE[2] + 128, ZONE[3] + 128)
 # esplanades : îlots sans bâtiment qui bordent un jardin public, et terre-pleins
 b_tree = STRtree([b["poly"] for b in Z["buildings"]])
 plaza_parts, yard_parts = [], []
+MARKET = Point(-636, 50)                 # esplanade devant la halle de Sandaga : ouverte au public, elle accueille les étals (voir street.py)
 for q in polys(yard):
     qb = q.buffer(0.3)
     nb = sum(Z["buildings"][k]["poly"].area for k in b_tree.query(qb, predicate="intersects"))
     near_park = nb < 160 and local(park, q).distance(q) < 0.5
-    (plaza_parts if (near_park or (nb < 20 and q.area < 500)) else yard_parts).append(q)
+    (plaza_parts if (near_park or (nb < 20 and q.area < 500) or q.contains(MARKET)) else yard_parts).append(q)
 plaza = unary_union(plaza_parts + [Polygon()])
 station = [a["poly"] for a in Z["areas"] if a["cls"] == "pedestrian"]
 plaza = unary_union([plaza] + [walk.intersection(s) for s in station])
@@ -188,6 +189,29 @@ for q, isq in [(a, False) for a in polys(yard)] + [(a, True) for a in polys(quay
             continue
         ln = ln.simplify(0.15)
         fences.append(dict(line=ln, h=float(3.0 if isq else r.uniform(2.1, 2.7)), port=isq, seed=int(r.integers(1e9))))
+
+
+def reach(ln):
+    """Prolonge les bouts d'un mur jusqu'au bâtiment voisin : sinon il reste un trou de 50 cm où l'on se glisse."""
+    c = [np.array(p) for p in ln.coords]
+    for first in (True, False):
+        a, b = (c[0], c[1]) if first else (c[-1], c[-2])
+        g = local(blds, Point(a).buffer(1.6))
+        if g.is_empty or not .02 < g.distance(Point(a)) < .95:
+            continue
+        d = (a - b) / (np.hypot(*(a - b)) + 1e-9)
+        hit = LineString([a, a + d * 1.4]).intersection(g)
+        e = a + d * (Point(a).distance(hit) + .12) if not hit.is_empty else None
+        if e is None:
+            n = np.array(shapely.ops.nearest_points(g, Point(a))[0].coords[0]); e = n + (n - a) / (np.hypot(*(n - a)) + 1e-9) * .12
+        if LineString([a, e]).intersects(serv):
+            continue
+        c = [e] + c if first else c + [e]
+    return LineString(c)
+
+
+for f in fences:
+    f["line"] = reach(f["line"])
 # les monuments restent ouverts sur la rue : pas de mur devant leurs entrées
 OPEN = [(-160, 686, 55), (3, 318, 50), (-103, 111, 30), (308.6, 119.8, 46), (-632, -436, 46)]
 fences = [f for f in fences if all(f["line"].distance(Point(x, y)) > d for x, y, d in OPEN)]

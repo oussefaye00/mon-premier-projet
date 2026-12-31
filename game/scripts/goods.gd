@@ -23,5 +23,6 @@ const STOCK := {
 	cafe = ["cafe", "arachides"],
 	kiosque = ["bissap", "eau", "biscuit", "arachides", "pansement"],
 	natte = ["arachides", "eau"],
+	cantine = ["eau", "bissap", "biscuit", "arachides", "pansement"],
 	tissus = [],
 }

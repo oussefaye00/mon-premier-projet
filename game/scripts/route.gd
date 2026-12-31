@@ -5,6 +5,7 @@ extends RefCounted
 var roads: Roads
 var _foot := AStar3D.new()
 var _road := AStar3D.new()
+var clear := Callable()             # clear(a, b) -> bool : peut-on aller tout droit de a à b sans rencontrer de mur ?
 
 
 func _init(r: Roads) -> void:
@@ -52,7 +53,7 @@ func walk(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if from.distance_to(to) < 14.0:
 		out.append(to)
 		return out
-	var a := roads.nearest_link(from, 60.0)
+	var a := _way_out(from)
 	var b := roads.nearest_link(to, 60.0)
 	if a[0] < 0 or b[0] < 0:
 		out.append(to)
@@ -90,6 +91,28 @@ func walk(from: Vector3, to: Vector3) -> PackedVector3Array:
 	_part(out, b[0], 0.0 if ids[-1] == roads.ped_a[b[0]] else roads.ped_len[b[0]], b[1])
 	out.append(to)
 	return out
+
+
+## Trottoir de départ : le plus proche, sauf si un mur l'en sépare (cour fermée) ; alors le plus proche en vue.
+func _way_out(p: Vector3) -> Array:
+	var a := roads.nearest_link(p, 60.0)
+	if a[0] < 0 or a[2] < 1.5 or not clear.is_valid() or clear.call(p, roads.ped_at(a[0], a[1])):
+		return a
+	var L := []
+	for l in roads.links_near(p, 45.0):
+		if roads.blocked(l):
+			continue
+		var s := 0.0
+		while s <= roads.ped_len[l]:
+			var d := p.distance_to(roads.ped_at(l, s))
+			if d < 60.0:
+				L.append([d, l, s])
+			s += 3.0
+	L.sort()
+	for c: Array in L.slice(0, 260):
+		if clear.call(p, roads.ped_at(c[1], c[2])):
+			return [c[1], c[2], c[0]]
+	return a
 
 
 func _part(out: PackedVector3Array, l: int, s0: float, s1: float) -> void:
@@ -156,7 +179,7 @@ func _lanes_for(p: Vector3, f: Vector3) -> Array:
 	var c := []
 	for r: float in [30.0, 80.0]:
 		for l in roads.lanes_near(p, r):
-			if roads.kind[l] == 1 and f == Vector3.ZERO:
+			if not roads.main[l] & (1 if f == Vector3.ZERO else 2) or (roads.kind[l] == 1 and f == Vector3.ZERO):
 				continue
 			var q := roads._near(roads.lane_pts, roads.lane_acc, roads.lane_first[l], roads.lane_first[l + 1], p)
 			if q.y > r:

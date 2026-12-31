@@ -239,6 +239,7 @@ func leave(silent := false) -> void:
 			if d.id == id:
 				yaw = d.yaw
 		g.hero.teleport(g.world.stand(p), yaw)
+		g.release()
 		g.rig.yaw = wrapf(yaw + PI, -PI, PI)
 		g.rig.cut()
 		g.story.exited(id)

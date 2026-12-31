@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")/.."; PY=${PY:-python3}; W=${DAKAR_TMP:-$(mktemp -d)}; mkdir -p "$W/walk"
 $PY tools/bake/roads_bin.py tools/data/graph.json "$W/roads.dkc"
-cd game; g() { timeout 180 godot --headless --path . "$@" 2>&1 | grep -v "^$\|Godot Engine" || true; }
+cd game; g() { timeout 180 godot --headless --fixed-fps 60 --path . "$@" 2>&1 | grep -v "^$\|Godot Engine" || true; }
 g -s res://tools/bake_roads.gd -- "$W/roads.dkc"
 [ "${1:-3}" = 0 ] || rm -f "$W"/walk/walk_*.var
 for k in $(seq "${1:-3}"); do

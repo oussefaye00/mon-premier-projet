@@ -38,7 +38,7 @@ extends Resource
 @export var ped_pos: PackedVector3Array
 @export var adj_first: PackedInt32Array
 @export var adj_id: PackedInt32Array
-@export var spot_kind: PackedInt32Array       # banc, fruits, tissus, natte, café Touba, kiosque, table, abribus
+@export var spot_kind: PackedInt32Array       # banc, fruits, tissus, natte, café Touba, kiosque, table, abribus, (groupe), cantine : voir l'énumération de crowd.gd
 @export var spot_pos: PackedVector3Array
 @export var spot_rot: PackedFloat32Array
 @export var sig_pos: PackedVector3Array
@@ -102,7 +102,61 @@ func nexts(l: int) -> PackedInt32Array:
 	return next_id.slice(next_first[l], next_first[l + 1])
 
 
+## Liens avec le grand réseau, par voie : bit 1, on peut y arriver ; bit 2, on peut en repartir. 0 : bout de rue isolé, jamais utilisé par le guidage.
+var main := PackedByteArray()
+
+func _find_main() -> void:
+	var n := lane_len.size()
+	var into: Array[PackedInt32Array] = []
+	into.resize(n)
+	for l in n:
+		into[l] = PackedInt32Array()
+	for l in n:
+		for k in range(next_first[l], next_first[l + 1]):
+			into[next_id[k]].append(l)
+	var best := 0
+	var seen := PackedByteArray()
+	seen.resize(n)
+	for seed_ in n:
+		if seen[seed_] or kind[seed_] != 0:
+			continue
+		var go := PackedByteArray()
+		var back := PackedByteArray()
+		go.resize(n)
+		back.resize(n)
+		var st := PackedInt32Array([seed_])
+		go[seed_] = 1
+		while not st.is_empty():
+			var l := st[st.size() - 1]
+			st.resize(st.size() - 1)
+			for k in range(next_first[l], next_first[l + 1]):
+				if not go[next_id[k]]:
+					go[next_id[k]] = 1
+					st.append(next_id[k])
+		st = PackedInt32Array([seed_])
+		back[seed_] = 1
+		while not st.is_empty():
+			var l := st[st.size() - 1]
+			st.resize(st.size() - 1)
+			for k in into[l]:
+				if not back[k]:
+					back[k] = 1
+					st.append(k)
+		var c := 0
+		for l in n:
+			if go[l] and back[l]:
+				c += 1
+				seen[l] = 1
+			go[l] = go[l] | (back[l] << 1)
+		if c > best:
+			best = c
+			main = go
+		if best * 3 > n:
+			break
+
+
 func build_grid() -> void:
+	_find_main()
 	for l in lane_len.size():
 		if kind[l] == 0:
 			var s := 0.0
@@ -148,9 +202,11 @@ func links_near(p: Vector3, r: float) -> PackedInt32Array:
 
 
 ## Voie la plus proche : [voie, distance le long, écart].
-func nearest_lane(p: Vector3, r := 40.0) -> Array:
+func nearest_lane(p: Vector3, r := 40.0, connected := false) -> Array:
 	var best := [-1, 0.0, 1e9]
 	for l in lanes_near(p, r):
+		if connected and not main[l] & 1:
+			continue
 		var q := _near(lane_pts, lane_acc, lane_first[l], lane_first[l + 1], p)
 		if q.y < best[2]:
 			best = [l, q.x, q.y]

@@ -168,7 +168,7 @@ for x, y, r, h in S["solids"]:
     if k < c < MW - k and k < w < MH - k:
         yy, xx = np.ogrid[-k:k + 1, -k:k + 1]; sol[w - k:w + k + 1, c - k:c + k + 1] |= xx * xx + yy * yy <= (r / RES + .2) ** 2
 for kd, x, y, z, rot, sd in S["items"]:
-    if kd == "stall_mat":
+    if kd in ("stall_mat", "stall_craft"):
         c, w = int((x - MX0) / RES), int((MY1 - y) / RES); sol[max(0, w - 2):w + 3, max(0, c - 2):c + 3] = True
 DT = nd.distance_transform_edt(~(blocked | sol)) * RES
 pn, plinks = [], []          # noeuds piétons, liaisons (a, b, points, type)
@@ -277,6 +277,7 @@ def room(P, k):
 
 
 SPOT = ("bench", "stall_fruit", "stall_cloth", "stall_mat", "cafe_cart", "kiosk", "parasol_table", "bus_shelter")
+KIND = {**{k: i for i, k in enumerate(SPOT)}, "stall_craft": 3, "cantine": 9}          # numéros de l'énumération de crowd.gd (8 : groupes)
 
 
 def r2(a): return np.round(np.asarray(a, float), 2).ravel().tolist()
@@ -287,7 +288,7 @@ out = dict(
     nodes=[dict(p=r2(xyz(Z["nodes"][n]))[:3], d=len(node_e[n]), s=int(n in SIG)) for n in nodes],
     edges=[dict(a=nid[e["a"]], b=nid[e["b"]], p=r2(np.array(e["line"].coords)), n=e["name"] or "", w=round(e["width"], 1), o=int(e["oneway"]), r=RANK.get(e["cls"], 1)) for e in E],
     ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[a], b=re[b], p=r2(xyz(P, ph(P))), k=k, f=room(P, k)) for a, b, P, k in plinks]),
-    spots=[[SPOT.index(kd), round(float(x), 2), round(float(z), 2), round(-float(y), 2), round(float(rot), 3)] for kd, x, y, z, rot, sd in S["items"] if kd in SPOT],
+    spots=[[KIND[kd], round(float(x), 2), round(float(z), 2), round(-float(y), 2), round(float(rot), 3)] for kd, x, y, z, rot, sd in S["items"] if kd in KIND],
     signals=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], r=round(s["rot"], 3), nd=nid.get(s["node"], -1), ph=-1) for s in S["signals"]],
     stops=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], n=s["name"]) for s in S["stops"]])
 # phase de chaque poteau : celle de la file la plus proche qui arrive au même noeud

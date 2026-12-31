@@ -21,7 +21,9 @@ MW, MH = int((MX1 - MX0) / RES), int((MY1 - MY0) / RES)
 TR = from_origin(MX0, MY1, RES, RES)
 ALL = Z["buildings"]
 near_i = [k for k, b in enumerate(ALL) if b["poly"].intersects(box(MX0, MY0, MX1, MY1))]
-BID = rasterize(((ALL[k]["poly"], k + 1) for k in near_i), out_shape=(MH, MW), transform=TR, fill=0, dtype="int32")
+# à Sandaga, la donnée ouverte couvre toute la parcelle : seule la halle est bâtie, le reste est une place de marché
+HALL = box(-664, 68, -618, 100)
+BID = rasterize(((HALL if ALL[k].get("name") == "Marché Sandaga" else ALL[k]["poly"], k + 1) for k in near_i), out_shape=(MH, MW), transform=TR, fill=0, dtype="int32")
 PUB = rasterize([(PL[k], v) for k, v in (("yard", 5), ("quay", 6), ("walk", 2), ("plaza", 3), ("lawn", 4), ("curb", 2), ("road", 1), ("serv", 7)) if not PL[k].is_empty], out_shape=(MH, MW), transform=TR, fill=0, dtype="uint8")
 
 
@@ -569,6 +571,16 @@ def draw_solid(s, C):
         C.append([v[t[0]], v[t[1]], v[t[2]]])
 
 
+def mitre(c):
+    """Pour chaque sommet d'un mur, direction et longueur du décalage qui garde des angles fermés."""
+    d = np.diff(c, axis=0); d = d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9); n = np.stack([d[:, 1], -d[:, 0]], -1); o = np.empty_like(c)
+    o[0], o[-1] = n[0], n[-1]
+    for i in range(1, len(c) - 1):
+        m = n[i - 1] + n[i]; k = np.hypot(*m)
+        o[i] = n[i] if k < .3 else m / k * min(2 / k, 2.2)
+    return o
+
+
 def fence(M, f):
     """Clôture maçonnée : panneaux de 3,2 m, portails de temps en temps."""
     r = np.random.default_rng(f["seed"])
@@ -579,7 +591,8 @@ def fence(M, f):
     done = 0.0
 
     class S: pass
-    for p, q in zip(c[:-1], c[1:]):
+    mt = mitre(c)
+    for j, (p, q) in enumerate(zip(c[:-1], c[1:])):
         L = float(np.hypot(*(q - p)))
         if L < .06:
             continue
@@ -595,24 +608,32 @@ def fence(M, f):
                 lay = str(r.choice(["g_mural1", "g_mural2", "g_poster"]))
             done += w
             h = f["h"]; S.wall = tint; S.accent = acc; S.z0 = min(za, zb)
+            oa, ob = mt[j] * .1 if i == 0 else n * .1, mt[j + 1] * .1 if i == k - 1 else n * .1
             for sg in (1, -1):
-                o = n * .1 * sg
-                A, B_ = (a + o, b + o) if sg == 1 else (b + o, a + o)
+                A, B_ = (a + oa, b + ob) if sg == 1 else (b - ob, a - oa)
                 z0, z1 = (za, zb) if sg == 1 else (zb, za)
                 v = np.array([g3(*A, z0 - .3), g3(*B_, z1 - .3), g3(*B_, z1 + h), g3(*A, z0 + h)])
                 cc = np.zeros((4, 4), "u1"); cc[:, :3] = tint; cc[2:, 3] = 25
                 M.add(v, (n[0] * sg, 0, -n[1] * sg), UVQ * [w / 3.2, 1], cc, (F[lay], acc, 0, 0), [0, 2, 1, 0, 3, 2])
-            v = np.array([g3(*(a + n * .1), za + h), g3(*(b + n * .1), zb + h), g3(*(b - n * .1), zb + h), g3(*(a - n * .1), za + h)])
+            v = np.array([g3(*(a + oa), za + h), g3(*(b + ob), zb + h), g3(*(b - ob), zb + h), g3(*(a - oa), za + h)])
             M.add(v, (0, 1, 0), UVQ * [w / 3.2, .06], (*[int(x * .95) for x in tint], 25), (F["blank"], acc, 0, 0), [0, 2, 1, 0, 3, 2])
 
 
 def fence_solid(C, f):
-    c = np.array(f["line"].coords)
-    for p, q in zip(c[:-1], c[1:]):
-        if np.hypot(*(q - p)) < .06:
-            continue
-        a, b = float(height(*p)), float(height(*q))
-        C.append([g3(*p, a - 1), g3(*q, b + f["h"]), g3(*q, b - 1)]); C.append([g3(*p, a - 1), g3(*p, a + f["h"]), g3(*q, b + f["h"])])
+    """Obstacle : deux faces opposées de 20 cm d'écart, car le moteur physique n'arrête que ce qui vient de l'avant d'une face."""
+    c = np.array(f["line"].coords); mt = mitre(c) * .1; H = f["h"]
+    z = [float(height(*p)) for p in c]; n = len(c)
+    for sg in (1, -1):
+        for i in range(n - 1):
+            j, k = (i, i + 1) if sg == 1 else (i + 1, i)
+            p, q, a, b = c[j] + mt[j] * sg, c[k] + mt[k] * sg, z[j], z[k]
+            C.append([g3(*p, a - 1), g3(*q, b + H), g3(*q, b - 1)]); C.append([g3(*p, a - 1), g3(*p, a + H), g3(*q, b + H)])
+    for i in range(n - 1):                               # dessus
+        p, q, u, v = c[i] + mt[i], c[i + 1] + mt[i + 1], c[i + 1] - mt[i + 1], c[i] - mt[i]
+        C.append([g3(*p, z[i] + H), g3(*u, z[i + 1] + H), g3(*q, z[i + 1] + H)]); C.append([g3(*p, z[i] + H), g3(*v, z[i] + H), g3(*u, z[i + 1] + H)])
+    for i, sg in ((0, 1), (n - 1, -1)):                  # bouts
+        p, q = c[i] - mt[i] * sg, c[i] + mt[i] * sg
+        C.append([g3(*p, z[i] - 1), g3(*q, z[i] + H), g3(*q, z[i] - 1)]); C.append([g3(*p, z[i] - 1), g3(*p, z[i] + H), g3(*q, z[i] + H)])
 
 
 def tile_of(x, y):
@@ -620,7 +641,7 @@ def tile_of(x, y):
 
 
 # doublons : volumes détectés automatiquement qui recouvrent un lieu repère
-_lm = [ALL[k]["poly"] for k in near_i if get(k).landmark and get(k).landmark != "sandaga"] + [box(-664, 68, -618, 100)]
+_lm = [ALL[k]["poly"] for k in near_i if get(k).landmark and get(k).landmark != "sandaga"] + [HALL]
 BY = {}
 for k in near_i:
     c = ALL[k]["poly"].centroid

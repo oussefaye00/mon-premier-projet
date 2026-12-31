@@ -223,7 +223,7 @@ func goal() -> Dictionary:
 func _kerb(p: Vector3) -> Vector3:
 	var k := "k%d" % int(p.x)
 	if not _seat.has(k):
-		var n := g.world.roads.nearest_lane(p, 40.0)
+		var n := g.world.roads.nearest_lane(p, 40.0, true)
 		var o := p
 		if n[0] >= 0:
 			o = g.world.roads.at(n[0], n[1])
@@ -617,7 +617,7 @@ func _pape() -> void:
 
 func _rent_spot(m: String) -> Array:
 	var r := g.world.roads
-	var n := r.nearest_lane(PAPE, 40.0)
+	var n := r.nearest_lane(PAPE, 40.0, true)
 	var best := []
 	for k in 12:
 		var at: float = clampf(n[1] + (k - 5) * 3.2, 3.0, r.lane_len[n[0]] - 3.0)
@@ -868,7 +868,7 @@ func inquire(v: Crowd.Place) -> void:
 		return
 	var d := v.people[0]
 	var s := g.state
-	var who := {Crowd.FRUIT: "Vendeuse de fruits", Crowd.CLOTH: "Marchand de tissus", Crowd.MAT: "Vendeur sur natte", Crowd.CAFE: "Vendeur de café", Crowd.KIOSK: "Gérant du kiosque"}[v.kind] as String
+	var who := {Crowd.FRUIT: "Vendeuse de fruits", Crowd.CLOTH: "Marchand de tissus", Crowd.MAT: "Vendeur sur natte", Crowd.CAFE: "Vendeur de café", Crowd.KIOSK: "Gérant du kiosque", Crowd.SHACK: "Cantine du marché"}[v.kind] as String
 	_open(d.pos, 1.0, 1.0 if d.rest.begins_with("sit") else 1.42)
 	d.face = g.hero.global_position
 	d.timer = 999.0

@@ -77,6 +77,37 @@ for c in CROSS:
     if k < cc < MW - k and k < w < MH - k:
         yy, xx = np.ogrid[-k:k + 1, -k:k + 1]; OCC[w - k:w + k + 1, cc - k:cc + k + 1] |= xx * xx + yy * yy <= 9 * 4
 
+# ---------- marché de Sandaga : allées d'étals sur l'esplanade ----------
+# L'emplacement vient des données ouvertes ; la disposition des étals est inventée.
+SQUARE = next((g for g in getattr(PL["plaza"], "geoms", [PL["plaza"]]) if g.contains(Point(-636, 50))), None)
+if SQUARE is not None:
+    r = rng("sandaga"); hall = box(-664, 68, -618, 100); inner = SQUARE.buffer(-.7).difference(hall.buffer(3.6)); gate = lambda x, y: abs(x + 640 + (y - 42) * .02) < 3.4
+
+    def stall(kd, x, y, rot, w, d, rad):
+        c, s_ = np.cos(rot), np.sin(rot); P_ = shapely.geometry.Polygon([(x + c * a - s_ * b, y + s_ * a + c * b) for a, b in ((d, w), (-d, w), (-d, -w), (d, -w))])
+        if gate(x, y) or not inner.contains(P_) or not free(x, y, rad): return False
+        z, _ = ground(x, y); items.append((kd, x, y, z, float(rot), int(r.integers(1e9)))); return True
+
+    # cantines de tôle le long de la rue en biais, tournées vers la rue
+    u = np.array([1.0, -1.0]) / 2 ** .5; k = 0; s = 8.0
+    while s < 104:
+        q = np.array([-700.0, 103.0]) + u * s + np.array([1.0, 1.0]) / 2 ** .5 * 2.9
+        if k % 5 < 4 and stall("cantine", q[0], q[1], -.75 * np.pi, 1.6, 1.5, 1.3):
+            for a in (-.9, 0, .9): solids.append((q[0] + u[0] * a, q[1] + u[1] * a, .85, 2.4))
+        s += 3.45 if k % 5 < 4 else 3.0; k += 1
+    # rangées dos à dos, ouvertes sur des allées de 5 m
+    y = 96.0; back = False
+    while y > 34:
+        x = -700.0 + 2 * r.random()
+        while x < -606:
+            kd = str(r.choice(["stall_cloth", "stall_fruit", "stall_craft", "stall_mat", "cantine"], p=[.33, .29, .14, .12, .12])); w = 1.65 if kd in ("cantine", "stall_cloth") else 1.4
+            if stall(kd, x, y, np.pi / 2 if back else -np.pi / 2, w, 1.2 if kd != "cantine" else 1.45, 1.05):
+                if kd == "cantine": [solids.append((x + a, y, .85, 2.4)) for a in (-.8, 0, .8)]
+                elif kd not in ("stall_mat", "stall_craft"): solids.append((x, y, 1.0, 1.3))
+                x += 3.7 + .7 * r.random()
+            else: x += .6
+        y -= 2.7 if back else 7.4; back = not back
+
 # ---------- feux tricolores ----------
 signals = []
 for n in PL["sig_nodes"]:
@@ -207,7 +238,7 @@ for g in list(getattr(PL["plaza"], "geoms", [PL["plaza"]])):
         if k == 0 and free(q[0], q[1], .5): items.append(("lamp_old", q[0], q[1], z, 0, 0)); lamps.append((q[0], q[1], z + 3.5, .7)); solids.append((q[0], q[1], .16, 4))
         elif k in (1, 3) and free(q[0], q[1], .9): items.append(("bench", q[0], q[1], z, rot, 0)); solids.append((q[0], q[1], .6, .55))
         elif free(q[0], q[1], .7): items.append(("planter", q[0], q[1], z, 0, int(r.integers(1e9)))); solids.append((q[0], q[1], .6, .8))
-    if g.area > 900:
+    if g.area > 900 and g is not SQUARE:
         for _ in range(int(g.area / 260)):
             x0, y0, x1, y1 = b.bounds; q = np.array([r.uniform(x0, x1), r.uniform(y0, y1)])
             if b.contains(Point(q)) and inzone(*q) and look(PUB, *q) == 3 and free(q[0], q[1], 1.7):

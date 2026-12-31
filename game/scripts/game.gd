@@ -51,6 +51,10 @@ var _greeted := {}
 var _safe := Vector3.ZERO
 var _busy := false
 var _hold := Vector3.INF             # quartier en cours de chargement pendant un voyage
+var _dry: Array[Transform3D] = []    # deux dernières positions du véhicule, les quatre roues au sol
+var _dry_t := 0.0
+var _tune_t := 0.0
+var falls := 0                       # chutes hors du sol ou dans l'eau, suivies par les essais
 var _horn: AudioStreamPlayer
 signal arrived_at(id: String)
 
@@ -109,6 +113,7 @@ func _boot() -> void:
 	hero.landed.connect(_landed)
 	hero.jumped.connect(func() -> void: sound.play("saut", -12.0))
 	route = Route.new(world.roads)
+	route.clear = _in_sight
 	limits = Limits.new(self)
 	add_child(limits)
 	cast = Cast.new(self)
@@ -236,6 +241,12 @@ func bring(p: Vector3, fill := true) -> void:
 		world.arrive(p)
 
 
+## Le voyage est fini : la ville se charge de nouveau autour du joueur.
+func release() -> void:
+	_hold = Vector3.INF
+	_dry.clear()
+
+
 ## Place le joueur quelque part, à pied.
 func drop_at(p: Vector3, yaw: float) -> void:
 	await bring(p)
@@ -246,7 +257,7 @@ func drop_at(p: Vector3, yaw: float) -> void:
 	var q := world.stand(p)
 	hero.set_active(true)
 	hero.teleport(q, yaw)
-	_hold = Vector3.INF
+	release()
 	_safe = q
 	rig.yaw = wrapf(yaw + PI, -PI, PI)
 	rig.pitch = -0.12
@@ -465,6 +476,7 @@ func board(r: Ride) -> void:
 	hero.set_active(false)
 	hero.frozen = false
 	ride = r
+	_dry.clear()
 	r.freeze = false
 	var p: Person = null
 	if r.has_cabin:
@@ -602,23 +614,32 @@ func _play(dt: float) -> void:
 	touch.tick(dt)
 	sound.street(dt)
 	sound.motor(ride if mode in [PLAY, TALK] else null, dt)
-	_tunes()
+	_tunes(dt)
 	for k: String in rides:                      # un véhicule garé ne bouge pas, et ne tombe pas quand le sol n'est plus chargé
 		var r: Ride = rides[k]
 		r.rain = world.light.rain
 		r.lights_on = world.light.night > 0.3 or world.light.rain > 0.6
 		r.visible = r == ride or r.global_position.distance_to(p) < 260.0
+	if ride and ride.on_ground == 4 and p.y > 0.6:
+		_dry_t -= dt
+		if _dry_t <= 0.0:
+			_dry_t = 0.7
+			_dry.append(ride.global_transform)
+			if _dry.size() > 2:
+				_dry.pop_front()
 	if room == "" and p.y < -0.9 and not _busy:
 		_soaked()
 
 
-func _tunes() -> void:
+## La musique de rue laisse de longs moments à la ville : deux tours de morceau, puis une minute et demie de sons d'ambiance.
+func _tunes(dt: float) -> void:
 	if room != "":
 		sound.music("interieur")
 	elif jobs.busy_tune() != "":
 		sound.music(jobs.busy_tune())
 	else:
-		sound.music("nuit" if world.light.night > 0.55 else "jour")
+		_tune_t = fmod(_tune_t + dt, 240.0)
+		sound.music(("nuit" if world.light.night > 0.55 else "jour") if _tune_t < 150.0 else "")
 
 
 ## Dit à la circulation et à la foule où se trouve le joueur.
@@ -959,19 +980,32 @@ func _faint() -> void:
 	save(true)
 
 
+## Tombé dans l'eau (ou, par sécurité, hors du sol) : on revient au dernier endroit sûr, au volant si on conduisait.
 func _soaked() -> void:
 	_busy = true
-	if ride:
-		var r := ride
-		ride = null
-		if r.driver:
-			r.driver.queue_free()
-		r.leave()
-		park(rides.find_key(r), _safe + Vector3(3, 0.5, 0), 0.0)
-	await fade_out("Plouf !", 0.25)
-	await drop_at(_safe, hero.heading)
-	state.energy = maxf(0.0, state.energy - 0.12)
-	hud.tip("Nager n'est pas encore possible. Tu as tout de même bu la tasse.", "water_drop", 5.0)
+	falls += 1
+	var r := ride
+	var x := _dry[0] if r and not _dry.is_empty() else Transform3D(Basis(Vector3.UP, hero.heading), _safe)
+	var sea := x.origin.y < 6.0
+	await fade_out("Plouf !" if sea else "", 0.25)
+	if r and ride == r and not _dry.is_empty():
+		await bring(x.origin, false)
+		r.linear_velocity = Vector3.ZERO
+		r.angular_velocity = Vector3.ZERO
+		r.global_transform = Transform3D(Basis(Vector3.UP, x.basis.get_euler().y), x.origin + Vector3.UP * 0.35)
+		r.reset_physics_interpolation()
+		release()
+	else:
+		if r:
+			ride = null
+			if r.driver:
+				r.driver.queue_free()
+			r.leave()
+			park(rides.find_key(r), _safe + Vector3(3, 0.5, 0), 0.0)
+		await drop_at(_safe, hero.heading)
+	if sea:
+		state.energy = maxf(0.0, state.energy - 0.12)
+		hud.tip("Nager n'est pas encore possible. Tu as tout de même bu la tasse.", "water_drop", 5.0)
 	_busy = false
 	await fade_in()
 
@@ -1021,6 +1055,13 @@ func _guide(dt: float, p: Vector3) -> void:
 		var f := ride.global_basis.z if ride else Vector3.ZERO
 		hud.path = route.drive(p, to, f) if ride else route.walk(p, to)
 		hud.goal_dist = Route.length(hud.path)
+
+
+## Aucun mur ni bâtiment entre deux points, à hauteur d'épaule : un banc ou un étal ne compte pas.
+func _in_sight(a: Vector3, b: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * 1.5, b + Vector3.UP * 1.5, 1)
+	q.hit_back_faces = true
+	return world.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## Lieux affichés sur la carte.

@@ -203,6 +203,8 @@ func motor(r: Ride, dt: float) -> void:
 			engine.volume_db -= dt * 60.0
 			if engine.volume_db < -50.0:
 				engine.stop()
+		loop("crissement", 0.0, dt)
+		loop("roulement", 0.0, dt)
 		return
 	var nm := "moteur_moto" if r.model == "moto" else "moteur"
 	if stream(nm) == null:

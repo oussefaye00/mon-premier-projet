@@ -53,8 +53,8 @@ class Place:
 	var live := false
 
 enum { WALK, WAIT, STAY, FLEE, HOME }
-enum { BENCH, FRUIT, CLOTH, MAT, CAFE, KIOSK, TABLE, SHELTER, GROUP }
-const VENDORS := {FRUIT: "fruits", CLOTH: "tissus", MAT: "natte", CAFE: "cafe", KIOSK: "kiosque"}
+enum { BENCH, FRUIT, CLOTH, MAT, CAFE, KIOSK, TABLE, SHELTER, GROUP, SHACK }
+const VENDORS := {FRUIT: "fruits", CLOTH: "tissus", MAT: "natte", CAFE: "cafe", KIOSK: "kiosque", SHACK: "cantine"}
 const CAPS: Array[int] = [16, 36, 60]
 
 var roads: Roads
@@ -195,7 +195,7 @@ func _open(p: Place) -> bool:
 	match p.kind:
 		BENCH: return h < (0.55 if hour > 7.0 and hour < 22.5 else 0.05) and rain < 0.4
 		CAFE: return h < 0.95 and hour > 5.8 and hour < 22.0
-		FRUIT, CLOTH, MAT, KIOSK: return h < 0.92 and hour > 7.5 and hour < 20.5
+		FRUIT, CLOTH, MAT, KIOSK, SHACK: return h < 0.92 and hour > 7.5 and hour < 20.5
 		SHELTER: return h < 0.9 and hour > 5.5 and hour < 22.0
 		TABLE: return hour > 9.0 and hour < 23.0 and rain < 0.4
 		GROUP: return h < (0.75 if hour > 8.0 and hour < 22.0 else 0.12) and rain < 0.5
@@ -217,6 +217,7 @@ func _fill(p: Place) -> void:
 		MAT: seats = [[1.38, -0.15, 0.0, "sit"]]
 		CAFE: seats = [[0.0, -0.62, 0.0, "idle"]]
 		KIOSK: seats = [[1.42, 0.45, 0.2, "idle2"]]
+		SHACK: seats = [[r.randf_range(-0.8, 0.8), 0.02, 0.0, "idle2" if r.randf() < 0.5 else "idle"]]
 		TABLE:
 			for a: float in [0.0, 2.1, 4.2]:
 				seats.append([cos(a) * 0.50, sin(a) * 0.50, atan2(-cos(a), -sin(a)), "sit"])

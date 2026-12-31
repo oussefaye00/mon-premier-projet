@@ -775,7 +775,7 @@ func shop(kind: String, who: Crowd.Ped = null) -> void:
 		return
 	var key := "%s%d" % [kind, who.get_instance_id() if who else 0]
 	var cut: float = _haggled.get(key, 0.0)
-	var o := _sheet("commerce", {fruits = "Fruits et arachides", cafe = "Café Touba", kiosque = "Boissons et petites choses", natte = "Vendeur sur natte"}.get(kind, "Étal"), "shopping_bag", 900)
+	var o := _sheet("commerce", {fruits = "Fruits et arachides", cafe = "Café Touba", kiosque = "Boissons et petites choses", natte = "Vendeur sur natte", cantine = "Cantine du marché"}.get(kind, "Étal"), "shopping_bag", 900)
 	var s := g.state
 	o.add_child(Ui.label("Tu as %s · Sac : %d sur %d" % [Ui.francs(s.money), s.load_count(), s.capacity()], 23, Ui.MUTED, "label", 600))
 	for id: String in Goods.STOCK[kind]:

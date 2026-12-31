@@ -87,8 +87,22 @@ while True:
     closed.add(max(c, key=lambda i: (len(c[i]) > 1, -L[i]["r"], wide(i)[1], -len(dn[i]))))
 had = {i: bool(L[i]["n"]) for i in lanes}; alive = lambda: {i for i in lanes if i not in closed}
 nx = {i: list(l["n"]) for i, l in enumerate(L)}
-for i in nx:                                                     # un virage qui accroche un mur n'est pas emprunté s'il y en a un autre
-    if any(not L[t].get("x") for t in nx[i]): nx[i] = [t for t in nx[i] if L[t]["k"] == 0 or not L[t].get("x")]
+
+
+def pin(i, t):
+    """Virage plus serré que ce qu'une voiture peut faire : rayon moyen = longueur / angle."""
+    if L[t]["k"] == 0 or not L[t]["n"]: return False
+    u = P[i][-1, [0, 2]] - P[i][-2, [0, 2]]; v = P[L[t]["n"][0]][1, [0, 2]] - P[L[t]["n"][0]][0, [0, 2]]
+    a = abs(np.arctan2(u[0] * v[1] - u[1] * v[0], u @ v)); r = np.linalg.norm(np.diff(P[t][:, [0, 2]], axis=0), axis=1).sum() / max(a, 1e-3)
+    return (a > 1.75 and r < 3.6) or (a > .9 and r < 2.4)
+
+
+cut = 0
+for i in nx:                                                     # un virage qui accroche un mur, ou trop serré, n'est pas emprunté s'il y en a un autre
+    for no in (lambda t: L[t]["k"] == 1 and L[t].get("x"), lambda t: pin(i, t)):
+        k = [t for t in nx[i] if not no(t)]
+        if k: cut += len(nx[i]) - len(k); nx[i] = k
+print("virages retirés (mur ou épingle) :", cut)
 while True:                                                     # referme les impasses ainsi créées
     n0 = len(closed), sum(map(len, nx.values()))
     for i, l in enumerate(L):

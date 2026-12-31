@@ -9,6 +9,7 @@ var plan: Array[String] = []         # réponses voulues, dans l'ordre (fragment
 var clock := 0                       # images de jeu écoulées
 var stuck := 0
 var hurt := 0
+var dives := 0                                 # chutes voulues par l'essai
 var verbose := false
 
 
@@ -27,6 +28,8 @@ func _go() -> void:
 	g.talk.auto = _choose
 	verbose = "bavard" in OS.get_cmdline_user_args()
 	await run()
+	if g.falls != dives:
+		check(false, "chute hors du sol ou dans l'eau : %d" % (g.falls - dives))
 	print("%s : %d vérifications, %d échec%s, %.0f s de jeu, %d blocage%s, %d choc%s" % [get_script().resource_path.get_file(), checks, fails.size(), "s" if fails.size() > 1 else "", clock / 60.0, stuck, "s" if stuck > 1 else "", hurt, "s" if hurt > 1 else ""])
 	for f in fails:
 		print("  ÉCHEC : ", f)
@@ -98,6 +101,7 @@ func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) ->
 	var dodge := 0
 	var side := 1.0
 	var life := g.state.health
+	var bold := 0.0                                # après avoir attendu longtemps, il s'engage et les voitures freinent
 	while n > 0:
 		n -= 1
 		var p := g.at()
@@ -121,7 +125,7 @@ func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) ->
 		var best := INF
 		var turn := 0.0
 		for o: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]:
-			var cost := absf(o) + (0.3 if o * side < 0.0 else 0.0) + _hit(p, aim + o) * 3.0
+			var cost := absf(o) + (0.3 if o * side < 0.0 else 0.0) + _hit(p, aim + o, bold) * 3.0
 			if cost < best:
 				best = cost
 				turn = o
@@ -142,15 +146,19 @@ func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) ->
 		life = g.state.health
 		still += 1
 		if still >= 90:
+			trace.append("(%.0f %.0f)" % [g.at().x, g.at().z])
 			if g.at().distance_to(last) < 0.5:
 				stuck += 1
 				side = -side
 				dodge = 50
+				bold = minf(bold + 0.2, 0.8)
 				if verbose:
 					print("    bloqué vers ", p.snappedf(0.1), " but ", t.snappedf(0.1))
 					_around(g.hero.global_transform.translated_local(Vector3.ZERO), 7.0)
 				if stuck > 60:
 					break
+			else:
+				bold = 0.0
 			last = g.at()
 			still = 0
 	g.controls.bot = {}
@@ -158,7 +166,7 @@ func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) ->
 
 
 ## Ce que rencontrerait un pas dans cette direction : 0 rien, 1 obstacle à 1,3 m, 2 tout près.
-func _hit(p: Vector3, a: float) -> float:
+func _hit(p: Vector3, a: float, bold := 0.0) -> float:
 	var f := Vector3(sin(a), 0, cos(a))
 	for k: float in [0.55, 1.0, 1.5]:
 		var q := p + f * k
@@ -172,7 +180,12 @@ func _hit(p: Vector3, a: float) -> float:
 		if g.room == "":
 			for c in g.world.traffic.cars:
 				var e: Vector3 = (c.xf as Transform3D).affine_inverse() * q
-				if absf(e.x) < c.w * 0.5 + 0.35 and e.z < (c.wb + c.fo + c.ro) * 0.5 + 0.4 + c.v * 1.3 and e.z > -(c.wb + c.fo + c.ro) * 0.5 - 0.4 and absf(e.y) < 2.0:
+				if absf(e.x) < c.w * 0.5 + 0.35 and e.z < (c.wb + c.fo + c.ro) * 0.5 + 0.4 + c.v * 1.3 * (1.0 - bold) and e.z > -(c.wb + c.fo + c.ro) * 0.5 - 0.4 and absf(e.y) < 2.0:
+					return 2.2 - k
+			for id: String in g.rides:
+				var w: Ride = g.rides[id]
+				var e2 := w.global_transform.affine_inverse() * q
+				if w != g.ride and absf(e2.x) < w.width * 0.5 + 0.3 and absf(e2.z) < w.length * 0.5 + 0.35 and absf(e2.y) < 2.0:
 					return 2.2 - k
 		var s := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, q + Vector3.UP * 0.6, 1)
 		if not g.get_world_3d().direct_space_state.intersect_ray(s).is_empty():
@@ -210,8 +223,14 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 	var still := 0
 	var back := 0
 	var path := g.route.drive(g.at(), to, r.global_basis.z)
+	if verbose:
+		print("    trajet en voiture : départ ", g.at().snappedf(0.1), " cap ", snappedf(rad_to_deg(atan2(r.global_basis.z.x, r.global_basis.z.z)), 1), ", but ", to.snappedf(0.1), ", ", path.size(), " points, ", snappedf(Route.length(path), 1), " m, par ", Array(path.slice(1, 5)).map(func(v: Vector3) -> Vector3: return v.snappedf(0.1)))
 	var where := g.at()
 	var wait := 0
+	var tries := 0                                 # échecs de suite au même endroit
+	var last := Vector3.INF
+	var dodge := 0                                 # images restantes pendant lesquelles on contourne
+	var side := 1.0
 	while n > 0 and g.ride == r:
 		n -= 1
 		var p := r.global_position
@@ -246,6 +265,11 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 		if j < path.size() - 1:
 			far = path[j + 1]
 		var f := r.global_basis.z
+		if dodge > 0 and back <= 0:                # comme un conducteur : on passe à côté de l'obstacle
+			dodge -= 1
+			var u := Vector3(t.x - p.x, 0, t.z - p.z).normalized()
+			t += Vector3(-u.z, 0, u.x) * side * 3.0
+			far = t
 		var l := r.global_transform.affine_inverse() * t
 		var ang := atan2(l.x, l.z)
 		var l2 := r.global_transform.affine_inverse() * far
@@ -277,7 +301,12 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 					wait += 1
 				else:
 					stuck += 1
-					back = 90
+					tries = tries + 1 if p.distance_to(last) < 6.0 else 1
+					last = p
+					back = mini(90 + 70 * (tries - 1), 300)
+					if tries > 1:
+						dodge = 260
+						side = 1.0 if tries % 2 == 0 else -1.0
 					wait = 0
 					if verbose:
 						print("    voiture bloquée vers ", p.snappedf(0.1), " cap ", snappedf(rad_to_deg(atan2(f.x, f.z)), 1), " écart au trajet ", snappedf(a[1], 0.1), " devant ", snappedf(gap, 0.1), " visé ", t.snappedf(0.1), " vitesse voulue ", snappedf(want, 0.1), " commandes ", c, " roues au sol ", r.on_ground, " inclinaison ", snappedf(rad_to_deg(r.global_basis.y.angle_to(Vector3.UP)), 1))
@@ -292,7 +321,29 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 	return false
 
 
+var trace := PackedStringArray()               # derniers endroits traversés à pied, montrés en cas de blocage
+
+
 func _around(x: Transform3D, far: float) -> void:
+	print("       vient de : ", " ".join(trace.slice(-12)))
+	for o in g.world.crowd.peds:
+		if not o.dead and o.pos.distance_to(x.origin) < 2.2:
+			var u: Vector3 = x.affine_inverse() * o.pos
+			print("       passant à %.1f / %.1f, mode %d, lieu %d, v %.1f, attend %.1f" % [u.x, u.z, o.mode, o.place.kind if o.place != null else -1, o.v, o.wait])
+	for id: String in g.rides:
+		var w: Ride = g.rides[id]
+		if w.global_position.distance_to(x.origin) < far:
+			print("       véhicule du joueur « %s » en %s, couche %d" % [id, w.global_position.snappedf(0.1), w.collision_layer])
+	if g.ride == null:
+		var sp := g.get_world_3d().direct_space_state
+		for k in 8:
+			var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 0.6, x.origin + Vector3.UP * 0.6 + Vector3(sin(k * PI / 4.0), 0, cos(k * PI / 4.0)) * 1.5, 1))
+			if not h.is_empty():
+				print("       obstacle fixe vers %d° : %s en %s" % [k * 45, h.collider.name, (h.position as Vector3).snappedf(0.1)])
+		var hits := ""
+		for k in 8:
+			hits += " %.1f" % _hit(x.origin, k * PI / 4.0, 0.8)
+		print("       gêne autour (S, SE, E, NE, N, NO, O, SO) :", hits, " appui ", g.controls.bot, " vitesse ", g.hero.velocity.snappedf(0.01), " tire ", g.rig.yaw)
 	for o in g.world.traffic.cars:
 		var u: Vector3 = x.affine_inverse() * (o.xf as Transform3D).origin
 		if u.length() < far:

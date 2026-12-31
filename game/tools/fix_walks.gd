@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --headless -s res://tools/fix_walks.gd -- assemble <parts> <dossier>
 const STEP := 0.4
 const SIDE := 0.2
-const N := 15                         # décalages de -3 à +3 m
+const N := 22                         # décalages de -4,4 à +4,4 m
 var w: World
 var r: Roads
 var sp: PhysicsDirectSpaceState3D
@@ -53,6 +53,18 @@ func _free(p: Vector3, y: float, rad: float) -> bool:
 	return sp.intersect_shape(q, 1).is_empty()
 
 
+## Vrai si aucun mur ne sépare deux points : les bâtiments sont creux, on pourrait sinon passer « à l'intérieur ».
+func _open(a: Vector3, b: Vector3) -> bool:
+	if Vector2(a.x - b.x, a.z - b.z).length() < 0.02:
+		return true
+	for h: float in [0.55, 1.25]:
+		var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * h, b + Vector3.UP * h, 1)
+		q.hit_back_faces = true
+		if not sp.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
 ## Un carrefour de trottoirs planté sur un poteau est poussé au point libre le plus proche.
 func _node(i: int) -> Vector3:
 	if nodes.has(i):
@@ -67,7 +79,7 @@ func _node(i: int) -> Vector3:
 			for j in 16:
 				var q := p + Vector3(cos(j * TAU / 16.0), 0, sin(j * TAU / 16.0)) * k * 0.2
 				var h := _ground(q)
-				if not is_nan(h) and absf(h - y) < 0.09 and _free(q, h, 0.36) and k * 0.2 < best:
+				if not is_nan(h) and absf(h - y) < 0.09 and _free(q, h, 0.36) and k * 0.2 < best and _open(Vector3(p.x, y, p.z), Vector3(q.x, h, q.z)):
 					best = k * 0.2
 					out = Vector3(q.x, h, q.z)
 			if best < 1e8:
@@ -139,7 +151,7 @@ func _link(l: int) -> Array:
 		side.append(Vector3(-t.z, 0, t.x))                                 # vers la droite
 	var clear := true
 	for i in n + 1:
-		if not _free(base[i], ys[i], 0.34):
+		if not _free(base[i], ys[i], 0.34) or (i > 0 and not _open(Vector3(base[i - 1].x, ys[i - 1], base[i - 1].z), Vector3(base[i].x, ys[i], base[i].z))):
 			clear = false
 			break
 	var off := PackedFloat32Array()
@@ -197,7 +209,7 @@ func _link(l: int) -> Array:
 	for i in range(0, n * 2 + 1):
 		var p := pts[i >> 1] if i % 2 == 0 else (pts[i >> 1] + pts[(i >> 1) + 1]) * 0.5
 		run = 0 if _free(p, p.y, 0.22) else run + 1
-		if run >= 3:
+		if run >= 3 or (i % 2 == 0 and i > 0 and not _open(pts[(i >> 1) - 1], pts[i >> 1])):
 			block = 1
 			break
 	var P := PackedVector3Array()
@@ -246,24 +258,34 @@ func _bypass(base: PackedVector3Array, side: PackedVector3Array, ys: PackedFloat
 		for j in W:
 			if i == n and j != N:
 				continue
-			var best := 1e9
-			var bk := -1
+			var from_ := []
 			for k in range(maxi(0, j - jump), mini(W - 1, j + jump) + 1):
 				if cost[k] < 1e8:
-					var c: float = cost[k] + absf(j - k) * SIDE * 1.2 + absf(j - N) * SIDE * 0.15
-					if c < best:
-						best = c
-						bk = k
-			if bk < 0:
+					from_.append([cost[k] + absf(j - k) * SIDE * 1.2 + absf(j - N) * SIDE * 0.15, k])
+			if from_.is_empty():
 				continue
+			var p := base[i] + side[i] * (j - N) * SIDE
+			p.y = ys[i]
+			var more := 0.0
 			if i < n:
-				var p := base[i] + side[i] * (j - N) * SIDE
-				p.y = ys[i]
 				var y := _ground(p)
 				if is_nan(y) or absf(y - ys[i]) > (tol if kind in [0, 3] else 0.32) or not _free(p, y, rad):
 					continue
 				if absf(y - ys[i]) > 0.09:
-					best += 0.5
+					more = 0.5
+				p.y = y
+			from_.sort()
+			var best := 1e9
+			var bk := -1
+			for c: Array in from_:
+				var o: Vector3 = base[i - 1] + side[i - 1] * (c[1] - N) * SIDE
+				o.y = ys[i - 1]
+				if _open(o, p):
+					best = c[0] + more
+					bk = c[1]
+					break
+			if bk < 0:
+				continue
 			nx[j] = best
 			fr[j] = bk
 		cost = nx

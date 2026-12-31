@@ -1,12 +1,12 @@
 extends "res://tests/bot.gd"
 ## Essaie pour de vrai chaque activité hors histoire principale.
 ## godot --headless --fixed-fps 60 -s res://tests/activites.gd -- <partie> [bavard]
-## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue
+## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue, eau, portes
 
 func run() -> void:
 	await g.new_game("Awa")
 	g.hero.person.name = "Test"
-	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue"]
+	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue", "eau", "portes"]
 	for k in OS.get_cmdline_user_args():
 		if k in all:
 			await call("_" + k)
@@ -257,7 +257,7 @@ func _location() -> void:
 	var s := g.state
 	await until(func() -> bool: return g.cast.has("pape"), 3.0)
 	for q: Array in [["moto", "Louer la moto", 1500], ["compacte", "Louer une voiture", 4000]]:
-		await g.drop_at(Story.PAPE + Vector3(0, 0, 4.0), 0.0)
+		await g.drop_at(Story.PAPE + Vector3(2.5, 0, 6.0), 0.0)
 		await frames(10)
 		await walk(g.cast.at("pape"), 1.9, 20.0)
 		var m := s.money
@@ -299,7 +299,7 @@ func _commerces() -> void:
 	for kind: int in Crowd.VENDORS:
 		var best: Crowd.Place = null
 		for p in g.world.crowd.places:
-			if p.kind == kind and (best == null or p.pos.distance_to(g.at()) < best.pos.distance_to(g.at())):
+			if p.kind == kind and g.world.crowd._open(p) and (best == null or p.pos.distance_to(g.at()) < best.pos.distance_to(g.at())):
 				best = p
 		if best == null:
 			continue
@@ -540,3 +540,59 @@ func _rue() -> void:
 	await frames(240)
 	g.controls.bot = {}
 	check(g.at().x <= Limits.X1 + 0.6, "la limite de la carte tient (x %.1f)" % g.at().x)
+
+
+# ---------- chutes ----------
+## Tomber à l'eau à pied, puis en voiture : on revient au dernier endroit sûr, toujours au volant si on conduisait.
+func _eau() -> void:
+	await _later(Vector3(-20, 3, -540))
+	var r := g.world.roads
+	var l: Array = r.nearest_lane(g.at(), 60.0)
+	var p := r.at(l[0], l[1])
+	await g.drop_at(p + Vector3(2, 0, 0), 0.0)
+	await frames(20)
+	var at := g.at()
+	var e := g.state.energy
+	dives += 1
+	g.hero.teleport(at + Vector3(0, -8, 0), 0.0)
+	check(await until(func() -> bool: return g.falls == 1 and not g._busy, 8.0), "la chute à pied est vue")
+	await frames(10)
+	check(g.at().distance_to(at) < 4.0 and g.hero.is_on_floor(), "de retour au bord (%.1f m)" % g.at().distance_to(at))
+	check(g.state.energy < e or at.y > 6.0, "la baignade fatigue")
+	var d := r.dir(l[0], l[1])
+	g.park("taxi", p + Vector3.UP * 0.4, atan2(d.x, d.z))
+	await frames(20)
+	g.board(g.rides.taxi)
+	await until(func() -> bool: return g.ride != null, 4.0)
+	g.controls.bot = {steer = 0.0, gas = 0.0, brake = 0.0, hand = true}
+	await frames(110)
+	var q := g.ride.global_position
+	dives += 1
+	g.ride.global_position += Vector3(0, -9, 0)
+	check(await until(func() -> bool: return g.falls == 2 and not g._busy, 8.0), "la chute en voiture est vue")
+	await frames(60)
+	check(g.ride != null and g.ride.global_position.distance_to(q) < 5.0 and g.ride.on_ground == 4, "toujours au volant, sur ses quatre roues (%.1f m)" % g.at().distance_to(q))
+	g.controls.bot = {}
+
+
+## Entrer dans chaque lieu, en sortir, puis s'éloigner : la ville doit continuer à se charger autour du joueur.
+func _portes() -> void:
+	await _later(Vector3(-160, 5, -640))
+	for d: Dictionary in g.rooms.doors.duplicate():
+		if not Rooms.INFO[d.id].has("size"):              # le poste de santé soigne sur le pas de la porte
+			continue
+		await g.drop_at(d.pos, 0.0)
+		await frames(20)
+		await g.rooms.enter(d.id)
+		if not check(await until(func() -> bool: return g.room == d.id and not g._busy, 8.0), "entrer : %s" % d.name):
+			continue
+		await frames(30)
+		await g.rooms.leave()
+		check(await until(func() -> bool: return g.room == "" and not g._busy, 8.0), "sortir : %s" % d.name)
+		check(g._hold == Vector3.INF, "la ville se recharge autour du joueur")
+		var n: Array = g.world.roads.nearest_link(d.pos + Vector3(90, 0, 60), 80.0)
+		if n[0] >= 0:
+			await walk(g.world.roads.ped_at(n[0], n[1]), 3.0, 4.0)
+			await frames(5)
+			check(g.world.focus.distance_to(g.at()) < 12.0, "le chargement suit le joueur (%.0f m)" % g.world.focus.distance_to(g.at()))
+
