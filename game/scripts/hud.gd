@@ -63,6 +63,11 @@ func _layer(fn: Callable) -> Control:
 	return c
 
 
+## Vrai si ce point de l'écran est sur la mini-carte.
+func on_map(p: Vector2) -> bool:
+	return map_rect.is_visible_in_tree() and p.distance_to(map_rect.position + map_rect.size * 0.5) < R
+
+
 # ---------- messages ----------
 func toast(text: String, ico := "info", color := Ui.CREAM, time := 3.4) -> void:
 	for t: Array in toasts:

@@ -260,6 +260,10 @@ im = Image.new("RGB", (144, 192), WHI); d = ImageDraw.Draw(im); d.rectangle([0, 
 for k in range(35): d.text((10 + (k % 7) * 18, 106 + (k // 7) * 16), str(k + 1) if k < 31 else "", font=font("BarlowSC-SemiBold", 14), fill=RED if k % 7 == 6 else BLK)
 paste("calendrier", im, 1184, y1)
 im = Image.new("RGB", (192, 112), (54, 46, 42)); d = ImageDraw.Draw(im); d.rectangle([4, 4, 187, 107], outline=(170, 130, 70), width=4); [d.line([(14, 18 + k * 9), (92, 18 + k * 9)], fill=(120, 92, 60), width=4) for k in range(9)]; d.rectangle([104, 18, 178, 48], fill=(236, 222, 170)); d.line([(138, 18), (138, 48)], fill=RED, width=3); d.ellipse([106, 58, 140, 92], fill=(210, 196, 160)); d.ellipse([146, 62, 176, 92], fill=(210, 196, 160)); paste("radio", im, 1328, y1)
+im = Image.new("RGB", (512, 112), (240, 244, 240)); d = ImageDraw.Draw(im)                                  # poste de santé (croix verte : la croix rouge est un emblème protégé)
+d.rectangle([0, 0, 511, 7], fill=GRN); d.rectangle([0, 104, 511, 111], fill=GRN); d.rectangle([41, 20, 63, 92], fill=GRN); d.rectangle([16, 45, 88, 67], fill=GRN)
+center(d, (104, 14, 500, 66), "POSTE DE SANTÉ", "ArchivoBlack", (24, 92, 60), None, 50); center(d, (104, 68, 500, 98), "Soins • Pansements • Conseils", "BarlowSC-SemiBold", (60, 70, 66), None, 28)
+paste("porte_sante", grime(im, .08, 99), 1536, 1936)
 
 if __name__ == "__main__":
     img.save(f"{OUT}/props_atlas.png"); json.dump(dict(cells=CELLS, signs=groups), open(f"{OUT}/props_atlas.json", "w")); print("atlas", len(CELLS), "cases, y final", y0 + 128)

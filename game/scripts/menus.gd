@@ -148,6 +148,7 @@ func _cross() -> Button:
 
 func _scroll(parent: Control, h: float) -> VBoxContainer:
 	var s := ScrollContainer.new()
+	s.name = "Défilement"
 	s.custom_minimum_size = Vector2(0, h)
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -336,7 +337,14 @@ func settings() -> void:
 	_slide(v, "Taille des boutons tactiles", "buttons", 0.8, 1.3, Callable())
 	_flip(v, "Joystick sous le pouce, où qu'il se pose", "stick_free", Callable())
 	_flip(v, "Vibrations", "vibrate", Callable())
-	_flip(v, "Grands textes", "big_text", func() -> void: Ui.big = 1.16 if Prefs.big_text else 1.0)
+	_flip(v, "Grands textes", "big_text", func() -> void:
+		Ui.big = 1.16 if Prefs.big_text else 1.0
+		close_top()                                     # la page se refait aussitôt à la nouvelle taille
+		settings()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if top_name == "reglages":
+			((stack[-1][0] as Control).find_child("Défilement", true, false) as ScrollContainer).scroll_vertical = 9999)
 	_flip(v, "Afficher les images par seconde", "show_fps", Callable())
 	if not g.controls.touch:
 		var c := g.controls
@@ -498,6 +506,7 @@ func _tab_missions(o: VBoxContainer) -> void:
 				g._route_to = Vector3.INF
 				book("missions"), "Button" if on else "Blue", "my_location", 66)
 			b.custom_minimum_size.x = 170
+			b.disabled = on
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(b)
 	if not g.state.pages.is_empty():
@@ -840,7 +849,7 @@ func _eat(m: Array) -> void:
 		g._busy = true
 		g.hero.frozen = true
 		await g.fade_out("Bon appétit…", 0.35)
-		g.world.light.hour = fposmod(g.world.light.hour + 0.4, 24.0)
+		g.world.light.pass_time(0.4)
 		if not g.bot:
 			await get_tree().create_timer(0.7).timeout
 		g.state.feed(m[3], m[4])
@@ -934,7 +943,7 @@ func _ride_bus(i: int, d: float) -> void:
 	g.jobs.cancel("Tu as pris le bus" if not g.jobs.job.is_empty() else "")
 	g.sound.play("bus_porte", -4.0)
 	await g.fade_out("En route…", 0.4)
-	g.world.light.hour = fposmod(g.world.light.hour + 0.12 + d / 14000.0, 24.0)
+	g.world.light.pass_time(0.12 + d / 14000.0)
 	var r := g.world.roads
 	var n := r.nearest_link(r.stop_pos[i], 25.0, 0)
 	var p := r.ped_at(n[0], n[1]) if n[0] >= 0 else r.stop_pos[i]
@@ -980,11 +989,7 @@ func _rest(night: bool) -> void:
 		l.rain = 0.0
 		_haggled.clear()
 	else:
-		l.hour += 2.0
-		if l.hour >= 24.0:
-			l.hour -= 24.0
-			l.day += 1
-			l.new_day.emit(l.day)
+		l.pass_time(2.0)
 		g.state.energy = minf(1.0, g.state.energy + 0.4)
 	l.apply()
 	g.hero.frozen = false

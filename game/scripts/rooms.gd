@@ -4,10 +4,12 @@ extends Node3D
 ## Les commerces sont inventés ; seules les rues où ils se trouvent sont réelles.
 
 const HIGH := 420.0
+const CARE := 1000                    # prix d'un soin (FCFA)
 const S := 2048.0
 const CELL := {
 	sign_chambre = [0, 1728, 512, 112], sign_atelier = [512, 1728, 512, 112], sign_gargote = [1024, 1728, 512, 112], sign_boutique = [1536, 1728, 512, 112],
 	floor_chambre = [0, 1840, 192, 192], floor_atelier = [192, 1840, 192, 192], floor_gargote = [384, 1840, 192, 192], floor_boutique = [192, 1840, 192, 192],
+	sign_sante = [1536, 1936, 512, 112], door_sante = [888, 1840, 104, 208],
 	door_chambre = [576, 1840, 104, 208], door_atelier = [680, 1840, 104, 208], door_gargote = [784, 1840, 104, 208], door_boutique = [888, 1840, 104, 208],
 	ardoise = [992, 1840, 192, 192], calendrier = [1184, 1840, 144, 192], radio = [1328, 1840, 192, 112], planche = [1152, 1456, 128, 128], natte = [1024, 1456, 128, 128], tole = [1280, 1456, 128, 128],
 	wax0 = [0, 896, 128, 128], wax1 = [128, 896, 128, 128], wax2 = [256, 896, 128, 128], wax3 = [384, 896, 128, 128], wax4 = [512, 896, 128, 128], wax5 = [640, 896, 128, 128], wax6 = [768, 896, 128, 128], wax7 = [896, 896, 128, 128],
@@ -19,6 +21,7 @@ const INFO := {
 	chambre = {name = "Chez Tata Coumba", icon = "bed", size = Vector3(4.4, 2.8, 3.8), wall = Color("e8dcc0"), low = Color("3a78a8")},
 	atelier = {name = "Atelier de Maïmouna", icon = "content_cut", size = Vector3(5.6, 2.9, 4.4), wall = Color("efe3cd"), low = Color("8c3a4e")},
 	gargote = {name = "Gargote du Rail", icon = "restaurant", size = Vector3(6.6, 2.9, 5.0), wall = Color("f0dfae"), low = Color("c2632e")},
+	sante = {name = "Poste de santé", icon = "local_hospital"},
 	boutique = {name = "Boutique Sunu Kër", icon = "storefront", size = Vector3(4.8, 2.9, 3.8), wall = Color("e6e6d2"), low = Color("3c8a62")},
 }
 ## Emplacement des portes sur de vraies rues : point au sol devant la façade, puis normale de la façade (trouvés par rayons, voir docs).
@@ -27,6 +30,7 @@ const PLACES := {
 	gargote = [Vector3(-181.06, 5.91, -599.59), 0.199],        # rue Joris
 	atelier = [Vector3(-588.64, 25.13, -91.01), -1.570],       # avenue du Président Lamine Gueye, face à Sandaga
 	boutique = [Vector3(-80.51, 18.96, -66.80), 1.564],        # avenue Léopold Sédar Senghor, place de l'Indépendance
+	sante = [Vector3(-361.10, 26.33, 229.12), 1.624],          # rue Moussé Diop (on se fait soigner au guichet, sans entrer)
 }
 var g: Game
 var doors: Array = []                # {id, name, icon, pos, yaw, out}
@@ -545,6 +549,26 @@ func staff(id: String, p: Vector3, yaw: float, clip := "") -> void:
 
 
 # ---------- actions ----------
+## Au guichet du poste de santé : l'argent contre la santé, vingt minutes d'attente.
+func _care() -> void:
+	if g._busy:
+		return
+	if g.state.money < CARE:
+		g.hud.toast("Il te manque %s" % Ui.francs(CARE - g.state.money), "payments", Ui.RED, 3.0)
+		return
+	g._busy = true
+	g.hero.frozen = true
+	await g.fade_out("L'infirmier s'occupe de toi…", 0.5)
+	g.state.pay(CARE)
+	g.state.health = 1.0
+	g.world.light.pass_time(20.0 / 60.0)
+	g.hero.frozen = false
+	g._busy = false
+	await g.fade_in(0.5)
+	g.hud.toast("Te voilà remis sur pied", "local_hospital", Ui.GREEN, 3.0)
+	g.save(true)
+
+
 func actions(p: Vector3, _f: Vector3) -> Array:
 	var out: Array = []
 	if here == "":
@@ -552,7 +576,12 @@ func actions(p: Vector3, _f: Vector3) -> Array:
 			var o := door_out(d.id)
 			if Vector2(o.x - p.x, o.z - p.z).length() < 1.5 and absf(o.y - p.y) < 2.5:
 				var id: String = d.id
-				if g.story.open_door(id):
+				if id == "sante":
+					if g.state.health < 0.97:
+						out.append({label = "Se faire soigner (%s)" % Ui.francs(CARE), icon = "local_hospital", d = 0.2, fn = _care})
+					else:
+						out.append({label = "Demander conseil", icon = "local_hospital", d = 1.4, fn = func() -> void: g.hud.toast(["« Tout va bien. Bois de l'eau, il fait chaud. »", "« Rien à signaler. Reviens si tu te blesses. »"][randi() % 2], "local_hospital", Ui.GREEN, 3.5)})
+				elif g.story.open_door(id):
 					out.append({label = "Entrer", icon = "door_open", d = 0.2, fn = enter.bind(id)})
 				else:
 					out.append({label = "Fermé", icon = "lock", d = 0.2, fn = func() -> void: g.hud.toast(g.story.door_note(id), "lock", Ui.YELLOW, 3.0)})

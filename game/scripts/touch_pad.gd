@@ -111,6 +111,9 @@ func _down(i: int, p: Vector2) -> void:
 			k.held = true
 			_press(k)
 			return
+	if g.mode == Game.PLAY and g.hud.on_map(p):              # toucher la mini-carte ouvre la grande
+		g.controls.hit("map")
+		return
 	if p.x < root.size.x * 0.44 and p.y > root.size.y * 0.32 and stick < 0:
 		stick = i
 		origin = p if Prefs.stick_free else _home()

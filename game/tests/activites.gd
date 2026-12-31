@@ -307,9 +307,12 @@ func _commerces() -> void:
 		if not check(await until(func() -> bool: return best.live and not best.people.is_empty(), 6.0), "un vendeur au poste (type %d)" % kind):
 			continue
 		check(await walk(best.people[0].pos, 1.9, 40.0), "approcher le vendeur (type %d)" % kind)
-		await until(func() -> bool: return not g.hud.prompt.is_empty(), 2.0)
-		seen[kind] = g.hud.prompt.get("label", "rien")
-		g.controls.hit("act")
+		var want := "Acheter" if not (Goods.STOCK[Crowd.VENDORS[kind]] as Array).is_empty() else "Saluer"
+		await until(func() -> bool: return g.hud.prompt.get("label", "") == want or g.act2.get("label", "") == want, 2.0)
+		seen[kind] = [g.hud.prompt.get("label", "rien"), g.act2.get("label", "rien")]
+		if not check(want in seen[kind], "le vendeur propose « %s » (type %d, vu : %s)" % [want, kind, seen[kind]]):
+			continue
+		g.controls.hit("act" if seen[kind][0] == want else "ride")
 		await frames(4)
 		if g.menus.top_name == "commerce":
 			var m := s.money
@@ -337,7 +340,7 @@ func _commerces() -> void:
 			continue
 		var at := _spot(q[1])
 		if check(at != Vector3.INF, "un point pour « %s »" % q[1]):
-			await walk(at, 0.6, 20.0)
+			await walk(at, 0.16, 20.0)
 			await press(q[1])
 			await frames(3)
 			var m := s.money
@@ -348,17 +351,19 @@ func _commerces() -> void:
 			check(s.money < m and (s.energy > e or e > 0.99), "%s : payer et se nourrir (%d F)" % [q[0], m - s.money])
 		g.menus.close_all()
 		await frames(5)
-		await walk(g.rooms.exit_point(), 0.5, 20.0)
+		await walk(g.rooms.exit_point(), 0.3, 20.0)
 		await press("Sortir")
 		check(await until(func() -> bool: return g.room == "" and not g._busy, 8.0), "sortir : %s" % q[0])
 	# tenues
 	await g.drop_at(g.rooms.door_out("atelier"), 0.0)
 	await press("Entrer")
-	await until(func() -> bool: return g.room == "atelier" and not g._busy, 8.0)
+	check(await until(func() -> bool: return g.room == "atelier" and not g._busy, 8.0), "entrer : atelier")
+	if verbose:
+		print("    dans l'atelier : ", g.at().snappedf(0.01), " ", g.room, " mode ", g.mode, " ", g.rooms.actions(Vector3(-2.2, Rooms.HIGH, 0.6), Vector3.FORWARD))
 	var at := _spot("Voir les tenues")
 	if check(at != Vector3.INF, "un point pour les tenues"):
 		s.money = 30000
-		await walk(at, 0.6, 20.0)
+		await walk(at, 0.16, 20.0)
 		await press("Voir les tenues")
 		await frames(3)
 		var worn := s.outfit
@@ -410,7 +415,7 @@ func _repos() -> void:
 	await until(func() -> bool: return g.room == "chambre" and not g._busy, 8.0)
 	var at := _spot("Dormir")
 	check(at != Vector3.INF, "un point pour dormir")
-	await walk(at, 0.6, 20.0)
+	await walk(at, 0.16, 20.0)
 	s.energy = 0.3
 	var day := g.world.light.day
 	await press("Dormir")
@@ -429,13 +434,13 @@ func _repos() -> void:
 	check(absf(g.world.light.hour - h - 2.0) < 0.2, "une sieste passe deux heures")
 	at = _spot("Se changer")
 	if check(at != Vector3.INF, "un point pour se changer"):
-		await walk(at, 0.6, 20.0)
+		await walk(at, 0.16, 20.0)
 		await press("Se changer")
 		await frames(3)
 		check(g.menus.top_name == "carnet", "la penderie s'ouvre")
 		g.menus.close_all()
 		await frames(3)
-	await walk(g.rooms.exit_point(), 0.5, 20.0)
+	await walk(g.rooms.exit_point(), 0.3, 20.0)
 	await press("Sortir")
 	await until(func() -> bool: return g.room == "" and not g._busy, 8.0)
 	# bus : chaque arrêt desservi
@@ -469,8 +474,14 @@ func _repos() -> void:
 	s.health = 0.02
 	s.hurt(0.5)
 	await frames(10)
-	await until(func() -> bool: return not g._busy and g.mode == Game.PLAY, 12.0)
-	check(s.health > 0.3 and g.at().distance_to(Game.MED) < 6.0, "un malaise ramène au poste de santé (santé %.2f, %.1f m)" % [s.health, g.at().distance_to(Game.MED)])
+	await until(func() -> bool: return s.health > 0.3 and not g._busy and g.mode == Game.PLAY, 60.0)
+	var post := g.rooms.door_out("sante")
+	check(s.health > 0.3 and g.at().distance_to(post) < 3.0, "un malaise ramène au poste de santé (santé %.2f, %.1f m)" % [s.health, g.at().distance_to(post)])
+	s.money = 5000
+	if await press("Se faire soigner"):
+		await frames(10)
+		await until(func() -> bool: return not g._busy, 8.0)
+		check(s.health > 0.99 and s.money == 5000 - Rooms.CARE, "se faire soigner (santé %.2f, %d F)" % [s.health, s.money])
 	check(g.story.q("cles") == 99, "l'histoire est intacte")
 
 
@@ -495,7 +506,7 @@ func _rue() -> void:
 	# s'asseoir sur un banc
 	var bench: Crowd.Place = null
 	for p in g.world.crowd.places:
-		if p.kind == Crowd.BENCH and (bench == null or p.pos.distance_to(g.at()) < bench.pos.distance_to(g.at())):
+		if p.kind == Crowd.BENCH and not p.live and (bench == null or p.pos.distance_to(g.at()) < bench.pos.distance_to(g.at())):
 			bench = p
 	await g.drop_at(bench.pos + Vector3(1.4, 0, 1.4), 0.0)
 	await frames(20)

@@ -337,6 +337,7 @@ func left(_r: Ride) -> void:
 func dawn(n: int) -> void:
 	if not g.playing:
 		return
+	g.menus._haggled.clear()                         # nouveau jour, nouveau marchandage
 	var d := g.state.debt
 	if not d.is_empty() and n > int(d.jour) and not g.state.flag("retard"):
 		g.state.flags["retard"] = true

@@ -88,13 +88,18 @@ func clock() -> String:
 	return "%02d:%02d" % [int(hour), int(fmod(hour, 1.0) * 60.0)]
 
 
+## Fait passer des heures (trajet, repas, sieste) ; minuit change bien le jour.
+func pass_time(h: float) -> void:
+	hour += h
+	if hour >= 24.0:
+		hour -= 24.0
+		day += 1
+		new_day.emit(day)
+
+
 func _process(dt: float) -> void:
 	if not paused:
-		hour += dt * 24.0 / DAY_SECONDS * speed
-		if hour >= 24.0:
-			hour -= 24.0
-			day += 1
-			new_day.emit(day)
+		pass_time(dt * 24.0 / DAY_SECONDS * speed)
 		_weather_t -= dt * speed
 		if _weather_t <= 0.0:
 			change_weather()

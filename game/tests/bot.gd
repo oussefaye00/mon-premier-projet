@@ -182,15 +182,17 @@ func _hit(p: Vector3, a: float) -> float:
 
 ## Attend que l'action attendue soit proposée, puis appuie.
 func press(label: String, key := "act") -> bool:
-	var find := func() -> bool:
-		var q: Dictionary = g.hud.prompt if key == "act" else g.act2
-		return not q.is_empty() and (q.label as String).contains(label)
-	if not await until(find, 4.0):
-		check(false, "action « %s » non proposée (vu : %s)" % [label, g.hud.prompt.get("label", "rien") if key == "act" else g.act2.get("label", "rien")])
+	var other := "ride" if key == "act" else "act"      # la même action peut être proposée sur l'autre bouton
+	if not await until(func() -> bool: return offered(label, key) or offered(label, other), 4.0):
+		check(false, "action « %s » non proposée (vu : %s / %s)" % [label, g.hud.prompt.get("label", "rien"), g.act2.get("label", "rien")])
 		return false
-	g.controls.hit(key)
+	g.controls.hit(key if offered(label, key) else other)
 	await frames(2)
 	return true
+
+
+func offered(label: String, key: String) -> bool:
+	return ((g.hud.prompt if key == "act" else g.act2).get("label", "") as String).contains(label)
 
 
 func talked(seconds := 40.0) -> bool:

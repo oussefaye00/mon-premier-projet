@@ -5,7 +5,6 @@ extends Node3D
 enum { MENU, PLAY, TALK, PANEL, PHOTO, FADE }
 const START := Vector3(-149.6, 0, -667.6)          # parvis de la gare, dos à la façade
 const START_YAW := 0.2
-const MED := Vector3(-398.0, 0, 262.0)           # devant le poste de santé (lieu inventé, sans enseigne réelle)
 static var me: Game
 var mode := MENU
 var world: World
@@ -240,6 +239,10 @@ func bring(p: Vector3, fill := true) -> void:
 ## Place le joueur quelque part, à pied.
 func drop_at(p: Vector3, yaw: float) -> void:
 	await bring(p)
+	act = {}                                      # ce qu'on pouvait faire là-bas ne vaut plus ici
+	act2 = {}
+	hud.prompt = {}
+	hud.second = {}
 	var q := world.stand(p)
 	hero.set_active(true)
 	hero.teleport(q, yaw)
@@ -711,7 +714,7 @@ func _body(dt: float) -> void:
 		s.energy = maxf(0.0, s.energy - use * dt)
 		if before > 0.15 and s.energy <= 0.15:
 			hud.tip("Tu fatigues. Mange, bois un café Touba ou va dormir.", "bolt", 6.0)
-		if s.energy > 0.5 and s.health < 1.0:
+		if s.energy > 0.5 and s.health < 1.0 and s.health > 0.0:
 			s.health = minf(1.0, s.health + dt * 0.0016)
 	hero.energy = s.energy
 	if ride:
@@ -829,7 +832,7 @@ func _scan(p: Vector3) -> void:
 				list.append({label = "Prendre le bus", icon = "directions_bus", d = 1.6, fn = menus.bus.bind(i)})
 			var b := _bench(p)
 			if b:
-				list.append({label = "S'asseoir", icon = "chair", d = 2.0, fn = _sit.bind(b)})
+				list.append({label = "S'asseoir", icon = "chair", d = 0.3 + 0.8 * b.pos.distance_to(p), fn = _sit.bind(b)})
 	else:
 		list.append_array(jobs.drive_actions(p))
 		act2 = {label = "Descendre", icon = "logout", key = controls.key("ride"), fn = leave}
@@ -838,11 +841,15 @@ func _scan(p: Vector3) -> void:
 		if q.d < best:
 			best = q.d
 			act = q
-	if ride == null and act2.is_empty() and not act.has("photo"):          # la photo reste possible à côté d'un étal ou d'un banc
+	if ride == null and act2.is_empty():          # deuxième geste possible au même endroit : la photo d'abord, sinon le plus proche
+		best = 1e9
 		for q: Dictionary in list:
-			if q.has("photo"):
+			var w: float = q.d - (50.0 if q.has("photo") and q.d < 2.5 else 0.0)
+			if q != act and q.label != act.label and w < best:
+				best = w
 				act2 = q
-				act2.key = controls.key("ride")
+		if not act2.is_empty():
+			act2.key = controls.key("ride")
 	if not act.is_empty():
 		act.key = controls.key("act")
 	hud.prompt = act
@@ -939,10 +946,10 @@ func _faint() -> void:
 	var fee := mini(state.money, 2000)
 	if not bot:
 		await get_tree().create_timer(1.2).timeout
-	await drop_at(MED, 0.0)
+	await drop_at(rooms.door_out("sante"), Rooms.PLACES.sante[1])
 	state.health = 0.7
 	state.energy = maxf(state.energy, 0.45)
-	world.light.hour = fposmod(world.light.hour + 3.0, 24.0)
+	world.light.pass_time(3.0)
 	if fee > 0:
 		state.pay(fee)
 	hud.tip("Soins : %s. Fais attention à toi." % Ui.francs(fee), "local_hospital", 7.0)
@@ -1028,7 +1035,6 @@ func landmarks() -> Array:
 		{name = "Cathédrale", icon = "church", color = Ui.BLUE, pos = Vector3(-632, 29, 436)},
 		{name = "Monument Demba et Dupont", icon = "museum", color = Ui.BLUE, pos = Vector3(-120.5, 4, -613), small = true},
 		{name = "Gare maritime", icon = "sailing", color = Ui.BLUE, pos = Vector3(115, 4, -513), small = true},
-		{name = "Poste de santé", icon = "local_hospital", color = Ui.RED, pos = MED, small = true},
 	]
 	for d: Dictionary in rooms.doors:
 		L.append({name = d.name, icon = d.icon, color = Ui.YELLOW, pos = d.pos, small = true})
