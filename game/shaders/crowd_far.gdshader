@@ -6,7 +6,9 @@ render_mode cull_back, diffuse_lambert, specular_disabled;
 
 void vertex() {
 	skin_vertex(CUSTOM0, CUSTOM1, INSTANCE_CUSTOM, VERTEX, NORMAL, false);
-	dress(CUSTOM0, CUSTOM1, INSTANCE_CUSTOM, COLOR, VERTEX);
+	vec3 a; vec3 b; vec4 k; float ao;
+	dress(CUSTOM0, CUSTOM1, INSTANCE_CUSTOM, COLOR, VERTEX, a, b, k, ao);
+	v_a = a; v_b = b; v_m = k; v_ao = ao;
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

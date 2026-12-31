@@ -38,24 +38,24 @@ void skin_vertex(vec4 c0, vec4 c1, vec4 inst, inout vec3 v, inout vec3 n, bool f
 }
 
 // inst.w : 1 téléphone en main, puis 2 x graine ; tint : couleur 1, couleur 2, peau + 8 x pantalon, tissu + 16 broderie + 32 x coiffe
-void dress(vec4 c0, vec4 c1, vec4 inst, vec4 tint, inout vec3 v) {
+void dress(vec4 c0, vec4 c1, vec4 inst, vec4 tint, inout vec3 v, out vec3 a, out vec3 b, out vec4 k, out float ao) {
 	int m = int(c0.w * 255.0 + 0.5);
 	int f = int(inst.w + 0.5);
 	int sk = int(tint.z + 0.5);
 	int pt = int(tint.w + 0.5);
-	v_ao = c1.z * 255.0 / 190.0;
-	v_m = vec4(float(m), 0.0, 0.0, float((f >> 1) & 3) * 0.4);
+	ao = c1.z * 255.0 / 190.0;
+	k = vec4(float(m), 0.0, 0.0, float((f >> 1) & 3) * 0.4);
 	vec3 k1 = texelFetch(palette, ivec2(int(tint.x + 0.5), 0), 0).rgb;
 	vec3 k2 = texelFetch(palette, ivec2(int(tint.y + 0.5), 1), 0).rgb;
 	vec3 hr = texelFetch(palette, ivec2(24 + ((f >> 3) & 7), 2), 0).rgb;
-	if (m == 0) { v_a = texelFetch(palette, ivec2(sk & 7, 2), 0).rgb; v_b = hr; }
-	else if (m == 1) { v_a = k1; v_b = k2; v_m.yz = vec2(float(pt & 15), float((pt >> 4) & 1)); }
-	else if (m == 2) { v_a = texelFetch(palette, ivec2(16 + (sk >> 3), 2), 0).rgb; v_b = v_a * 0.6; v_m.y = (sk >> 3) < 4 ? 1.0 : 0.0; }
-	else if (m == 3) { v_a = texelFetch(palette, ivec2(8 + ((f >> 5) & 7), 2), 0).rgb; v_b = v_a; }
-	else if (m == 4) { v_a = hr; v_b = hr; }
-	else if (m == 5) { int h = pt >> 5; v_a = h == 0 ? k1 : k2; v_b = h == 0 ? k2 : k1; v_m.y = h == 0 ? float(pt & 15) : 5.0; }
-	else if (m == 7) { v_a = vec3(0.72, 0.30, 0.03); v_b = v_a; }
-	else if (m == 8) { v_a = vec3(0.70, 0.69, 0.66); v_b = v_a; }
-	else if (m == 10) { v_a = vec3(0.30, 0.48, 0.62); v_b = v_a; }
-	else { v_a = vec3(0.012); v_b = v_a; if ((f & 1) == 0) { v = vec3(0.0); } }
+	if (m == 0) { a = texelFetch(palette, ivec2(sk & 7, 2), 0).rgb; b = hr; }
+	else if (m == 1) { a = k1; b = k2; k.yz = vec2(float(pt & 15), float((pt >> 4) & 1)); }
+	else if (m == 2) { a = texelFetch(palette, ivec2(16 + (sk >> 3), 2), 0).rgb; b = a * 0.6; k.y = (sk >> 3) < 4 ? 1.0 : 0.0; }
+	else if (m == 3) { a = texelFetch(palette, ivec2(8 + ((f >> 5) & 7), 2), 0).rgb; b = a; }
+	else if (m == 4) { a = hr; b = hr; }
+	else if (m == 5) { int h = pt >> 5; a = h == 0 ? k1 : k2; b = h == 0 ? k2 : k1; k.y = h == 0 ? float(pt & 15) : 5.0; }
+	else if (m == 7) { a = vec3(0.72, 0.30, 0.03); b = a; }
+	else if (m == 8) { a = vec3(0.70, 0.69, 0.66); b = a; }
+	else if (m == 10) { a = vec3(0.30, 0.48, 0.62); b = a; }
+	else { a = vec3(0.012); b = a; if ((f & 1) == 0) { v = vec3(0.0); } }
 }
