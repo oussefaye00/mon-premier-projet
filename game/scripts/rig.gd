@@ -69,7 +69,9 @@ func toggle() -> void:
 		foot_view = 1 - foot_view
 
 
+## À pied, les véhicules arrêtent la caméra comme les murs. Au volant, elle passe au-dessus d'eux.
 func _reach(from: Vector3, to: Vector3) -> Vector3:
+	_cast.collision_mask = 5 if mode == FOOT else 1
 	_cast.global_position = from
 	_cast.target_position = to - from
 	_cast.force_shapecast_update()

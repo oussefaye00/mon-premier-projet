@@ -337,6 +337,6 @@ func _merge(parts: int, dir: String) -> void:
 	r.ped_len = ln
 	r.ped_room = room
 	r.ped_block = block
-	print("trottoirs impraticables : ", block.count(1))
+	print("trottoirs impraticables : ", block.count(1), ", passages sans issue : ", r.prune_walks())
 	ResourceSaver.save(r, "res://assets/data/roads.res", ResourceSaver.FLAG_COMPRESS)
 	print("trottoirs corrigés : %d liens, %d points" % [L.size(), pts.size()])

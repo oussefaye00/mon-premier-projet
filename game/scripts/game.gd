@@ -100,6 +100,7 @@ func _boot() -> void:
 	world = World.new()
 	world.level = Prefs.quality if Prefs.quality >= 0 else Quality.guess()
 	add_child(world)
+	world.fleet.guests = func() -> Array: return rides.values()
 	controls = Controls.new()
 	controls.sensitivity = Prefs.sensitivity
 	controls.invert = Prefs.invert

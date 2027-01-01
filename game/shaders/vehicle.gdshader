@@ -17,6 +17,7 @@ void fragment() {
 	vec3 col; float ro; float sp; vec3 em;
 	car_look(UV, col, ro, sp, em);
 	vec4 z = zone(v_w.xz);
+	col *= mix(1.0, 0.55, v_in * g_night);      // la nuit, l'habitacle reste dans l'ombre : on voit mieux la route
 	ALBEDO = srgb(col);
 	ROUGHNESS = mix(ro, ro * 0.6, g_wet);
 	SPECULAR = sp;

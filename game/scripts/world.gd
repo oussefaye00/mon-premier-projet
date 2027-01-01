@@ -119,7 +119,7 @@ func curbside(l: int, s: float, half_width: float) -> Array:
 	return [p, atan2(d.x, d.z)]
 
 
-## Une voiture tient-elle là, sur la chaussée, sans rien toucher du décor ?
+## Une voiture tient-elle là, sur la chaussée, sans rien toucher du décor ni des voitures garées ?
 func fits(p: Vector3, d: Vector3, half: float) -> bool:
 	var r := Vector3(-d.z, 0, d.x) * half
 	var y0 := ground_y(p - r, 1.2, 1.0)
@@ -129,7 +129,7 @@ func fits(p: Vector3, d: Vector3, half: float) -> bool:
 	if _slot == null:
 		_slot = PhysicsShapeQueryParameters3D.new()
 		_slot.shape = BoxShape3D.new()
-		_slot.collision_mask = 1
+		_slot.collision_mask = 1 | 4
 	(_slot.shape as BoxShape3D).size = Vector3(half * 2.0 + 0.2, 0.9, 1.4)
 	_slot.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), p + Vector3(0, 0.95, 0))
 	return get_world_3d().direct_space_state.intersect_shape(_slot, 1).is_empty()

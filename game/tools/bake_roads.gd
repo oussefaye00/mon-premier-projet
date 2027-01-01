@@ -15,6 +15,7 @@ func _init() -> void:
 		r.set(k, v)
 	r.names = PackedStringArray(h.names)
 	r.stop_names = PackedStringArray(h.stops)
+	r.find_rings()
 	ResourceSaver.save(r, "res://assets/data/roads.res", ResourceSaver.FLAG_COMPRESS)
 	print("réseau : ", r.lane_len.size(), " voies, ", r.ped_len.size(), " trottoirs, ", r.names.size(), " rues")
 	quit()

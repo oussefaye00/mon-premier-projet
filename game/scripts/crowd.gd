@@ -58,6 +58,7 @@ const VENDORS := {FRUIT: "fruits", CLOTH: "tissus", MAT: "natte", CAFE: "cafe", 
 const CAPS: Array[int] = [16, 36, 60]
 
 var roads: Roads
+var _over_ring := {}                # passages qui coupent l'anneau d'un rond-point -> envie de les prendre : on en fait plutôt le tour
 var traffic: Traffic
 var data: CrowdData
 var peds: Array[Ped] = []
@@ -92,6 +93,11 @@ var _refill := 0.0
 
 
 func _ready() -> void:
+	for l in roads.ring.size():
+		if roads.ring[l] > 0:
+			for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
+				var x := roads.cross_id[i]
+				_over_ring[x] = 0.12 if _walkway(roads.ped_a[x]) and _walkway(roads.ped_b[x]) else 0.01
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	data = load("res://assets/chars/crowd.res")
 	var full := ShaderMaterial.new()
@@ -380,18 +386,26 @@ func _along(l: int, dir: int, s: float, side: float) -> Vector3:
 	return p + Vector3(-t.z, 0, t.x) * o
 
 
+func _walkway(node: int) -> bool:
+	for i in range(roads.adj_first[node], roads.adj_first[node + 1]):
+		if roads.ped_kind[roads.adj_id[i]] in [0, 3]:
+			return true
+	return false
+
+
 func _choose(d: Ped, no_cross := false) -> void:
 	var node := roads.ped_b[d.link] if d.dir > 0 else roads.ped_a[d.link]
 	var tot := 0.0
+	var again := 0.3 if roads.ped_kind[d.link] in [1, 2] else 1.0      # on vient de traverser : on continue plutôt sur le trottoir
 	d.nxt = -1
 	for i in range(roads.adj_first[node], roads.adj_first[node + 1]):
 		var l := roads.adj_id[i]
 		if l == d.link:
 			continue
 		var k := roads.ped_kind[l]
-		if no_cross and k in [1, 2]:
+		if no_cross and k in [1, 2] or roads.blocked(l) and not roads.blocked(d.link):
 			continue
-		var w: float = [1.0, 0.45, 0.25, 0.8][k] * (0.002 if roads.blocked(l) else 1.0)
+		var w: float = [1.0, 0.45, 0.25, 0.8][k] * (0.002 if roads.blocked(l) else 1.0) * _over_ring.get(l, 1.0) * (again if k in [1, 2] else 1.0)
 		tot += w
 		if rng.randf() * tot < w:
 			d.nxt = l

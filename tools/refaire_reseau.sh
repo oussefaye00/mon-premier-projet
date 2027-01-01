@@ -13,3 +13,6 @@ for k in $(seq "${1:-3}"); do
   for i in 0 1 2 3; do g -s res://tools/fix_walks.gd -- calcule $i 4 "$W/walk" & done; wait
   g -s res://tools/fix_walks.gd -- assemble 4 "$W/walk"
 done
+g -s res://tools/ecarter.gd                       # écarte les voies des murs qui débordent sur la rue, en deux passes
+g -s res://tools/ecarter.gd -- place=1.18
+g -s res://tools/ungarer.gd                       # retire les voitures garées qui mordraient sur une voie ou un trottoir

@@ -67,8 +67,9 @@ Pourquoi commencer ici :
 | Façades, couleurs, enseignes | | ✔ |
 | Commerces au rez-de-chaussée | | ✔ sauf lieux nommés dans les données |
 | Arbres du Plateau | | ✔ (32 relevés seulement) |
+| Murs de cour, portes, étals, mobilier de rue | | ✔ inventés |
 
-Le jeu l'affichera dans sa page « Sources ». Aucune zone ne sera présentée comme une copie exacte.
+Le jeu le dit dans sa page « Crédits et sources ». Aucune zone n'est présentée comme une copie exacte. Autre limite connue : quelques emprises des données débordent un peu sur la chaussée ; le jeu les a rognées pour que les voitures passent.
 
 ## 2.5 Repères visuels à réunir
 
@@ -89,3 +90,33 @@ La recherche documentaire donne une base ([Afterall](https://www.afterall.org/ar
 6. Deux minutes de son dans cinq lieux : marché, Place, Gare, bord de mer, rue calme.
 
 Pas de photo de bâtiment militaire ni du Palais ; pas de visage reconnaissable sans accord.
+
+## 2.6 Ce qui est construit dans le prototype
+
+La zone jouable mesure 1,4 × 1,4 km : 2 009 bâtiments, 81 rues nommées, 57 km de files de circulation et 56 km de trottoirs et de passages piétons.
+
+| Lieu | Ce qui est réel | Ce qui est interprété ou inventé |
+|---|---|---|
+| Gare de Dakar | Emprise et orientation | Façade, parvis, étals |
+| Monument « Demba et Dupont » | Place : le rond-point devant la gare | Silhouettes, poses, coiffes et socle : évocation, pas une copie |
+| Hôtel de Ville | Emprise, parc | Façade, horloge |
+| Chambre de Commerce | Emprise, côté de la Place | Façade |
+| Place de l'Indépendance | Tracé des jardins et des rues | Plantations, kiosques, revêtements |
+| Marché Kermel | Position, forme ronde, diamètre | Façade, charpente, étals et allées intérieures |
+| Marché Sandaga | Parcelle et emprise du bâtiment | Façade inspirée de l'ancien bâtiment néo-soudanais, marché de plein air autour. Son état actuel n'a pas été vérifié |
+| Cathédrale | Emprise, orientation | Façade et clochers |
+| Atelier de Maïmouna, gargote, boutique, chambre, poste de santé | Rues où ils se trouvent | Les lieux eux-mêmes sont inventés |
+
+**Le monument « Demba et Dupont »** est du sculpteur Paul Ducuing. Il a été inauguré fin 1923, déplacé au cimetière de Bel-Air en 1983, puis réinstallé devant la gare en 2004 ([Au Sénégal, histoire](https://au-senegal.com/l-histoire-de-demba-et-dupont,6908.html), [Au Sénégal, place du Tirailleur](https://au-senegal.com/place-du-tirailleur,2857.html)). Sa lecture fait débat : le geste du soldat français posé sur l'épaule du tirailleur est critiqué comme un symbole colonial ([Cambridge](https://resolve-he.cambridge.org/core/books/decolonizing-heritage/recycling-recognition/BF6518D6DCAFE77201FEFA8E5A40E70C)). Le jeu le montre à sa place, sans commentaire ; à toi de dire si un personnage doit en parler.
+
+**Aucune mosquée** n'apparaît dans les données ouvertes à l'intérieur de la zone. Le jeu n'en a donc pas inventé. À corriger sur place si c'est un oubli des données.
+
+## 2.7 Véhicules : ce que disent les sources
+
+| Véhicule | Sources | Dans le jeu |
+|---|---|---|
+| Taxi urbain « jaune-noir », enseigne sur le toit | [Le360](https://afrique.le360.ma/societe/senegal-les-jaunes-noirs-ces-vieux-taxis-qui-resistent-aux-vtc_DTDXFEGZZNESZFXQ6DGD44FN5Q/), [LangMedia](https://www.langmedia.fivecolleges.edu/resources/senegal/transportation/taxi-service), [Osiris](https://osiris.sn/justice-bras-de-fer-entre-taxis-jaune-noir-et-plateformes-numeriques-yango.html) | Carrosserie inventée, jaune et noire. **La répartition exacte des deux couleurs reste à valider d'après photo** |
+| Car rapide : haut jaune, bas bleu, fleurs, yeux peints | [Senego](https://senego.com/cheikh-diallo-tisse-le-car-rapide-en-metaphore-du-senegal-contemporain_1980931.html), [NPR](https://www.kuer.org/2016-03-20/if-you-think-this-bus-has-an-eye-on-you-youre-right), [Culture Trip](https://theculturetrip.com/articles/dakars-car-rapides-a-symbol-of-the-senegalese-capital) | Modèle et décor originaux, aucun véhicule existant copié |
+| Minibus et bus urbains | [Sunu BRT](https://en.wikipedia.org/wiki/Sunu_BRT) | Modèles originaux sans marque |
+
+Ces pages ont été lues à travers les extraits du moteur de recherche : la plupart des sites sont bloqués depuis cet environnement.

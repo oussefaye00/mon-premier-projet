@@ -5,7 +5,7 @@
 | Critère | **Godot 4.8** | Unity 6 | Unreal 5 | Three.js |
 |---|---|---|---|---|
 | Qualité visuelle sur téléphone milieu de gamme | Bonne | Très bonne | Très bonne, mais lourde | Moyenne |
-| Android | Oui, 27,6 Mo mesurés pour le test | Oui | Oui, gros fichiers | Par le navigateur |
+| Android | Oui, 27,6 Mo mesurés pour un projet vide | Oui | Oui, gros fichiers | Par le navigateur |
 | Jouable dans un navigateur | Oui, testé | Oui | Non | Oui, son point fort |
 | Grand monde | Chargement par morceaux à construire | Outils fournis | Outils les plus avancés | Tout à construire |
 | Coût | 0, sans limite de revenus | Gratuit sous 200 000 $ de revenus, puis [abonnement](https://unity.com/products/pricing-updates) | Gratuit, puis [5 % au-delà de 1 M$](https://www.unrealengine.com/license) par jeu | 0 |
@@ -31,6 +31,8 @@ Une idée reçue à écarter : Nanite et Lumen font la réputation d'Unreal, mai
 | Export navigateur | Fonctionne, environ 3 s de chargement, moteur de 9,6 Mo compressé |
 | Export Android 64 bits | Fichier APK de 27,6 Mo, signature vérifiée |
 | Sur un vrai téléphone | **Pas encore testé** : impossible depuis mon environnement, à faire par toi |
+
+Ces essais ont servi à choisir le moteur. Les mesures du prototype lui-même sont au [4.9](#49-ce-que-le-prototype-mesure-aujourdhui).
 
 ## 4.3 Téléphone de référence et budgets
 
@@ -72,7 +74,7 @@ Copernicus      ─┘    sol, trottoirs, bâtiments,    compacts    proches, d�
 | Circulation | Files réelles, sens uniques, distances de sécurité, feux, priorités |
 | Missions | Décrites dans des fichiers de données, exécutées par un moteur de missions unique |
 | Sauvegarde | Fichier local avec numéro de version |
-| Qualité | Trois niveaux, plus un réglage automatique selon la fluidité mesurée |
+| Qualité | Trois niveaux (Économie, Équilibré, Élevé), plus un réglage automatique selon la fluidité mesurée |
 
 ## 4.6 Contrôles automatiques
 
@@ -87,3 +89,61 @@ Copernicus      ─┘    sol, trottoirs, bâtiments,    compacts    proches, d�
 | Données fausses par endroits | Corrections manuelles gardées à part, réappliquées à chaque régénération |
 | Projet trop grand | Une zone finie avant la suivante |
 | Navigateur mobile limité | Version allégée ; l'application Android reste la cible principale |
+
+## 4.8 Comment c'est fait dans le prototype
+
+**Deux rendus, une seule image.** Le téléphone utilise Vulkan, avec OpenGL en secours ; le navigateur utilise WebGL 2. Le moteur ne mélange pas les couleurs de la même façon dans les deux cas. Les matières de la ville corrigent cet écart (`game/shaders/color.gdshaderinc`, `sunlight.gdshaderinc`) : une façade garde la même teinte partout.
+
+**La ville arrive par morceaux.** Chaque dalle de 128 m existe en trois versions : proche (portes, balcons, étals, collisions), moyenne (façades) et lointaine (silhouettes). Selon la qualité, 15 à 20 dalles sur 121 sont en mémoire. Le chargement se fait en arrière-plan. Si le joueur va plus vite que le chargement, le jeu attend une fraction de seconde au lieu de le laisser tomber dans le vide.
+
+**Dans le navigateur**, le moteur et le début du jeu sont téléchargés d'abord (environ 83 Mo), puis chaque quartier quand on s'en approche (`web/chargeur.js`, `tools/livraison/assembler.py`). Certains hébergeurs refusent les types de fichiers inconnus : les données voyagent donc dans des modules WebAssembly valides, dont une section privée porte le contenu.
+
+**Les passants et les voitures** lisent le même graphe de rues. Une file de circulation connaît sa vitesse, ses croisements, ses priorités et ses arrêts. Un passant suit les trottoirs, traverse aux passages, s'arrête, discute, salue et s'écarte. Ils naissent hors du regard, répartis selon la longueur des trottoirs, jamais en paquet.
+
+**Les pieds ne glissent pas.** L'animation avance selon la distance réellement parcourue : 0,9 cm de glissement au maximum, mesuré sur le héros et les passants.
+
+**La météo a un ordre.** Les nuages montent, le vent se lève, puis la pluie tombe ; les flaques restent après l'averse. Le premier matin d'une partie est toujours beau.
+
+**La qualité automatique** mesure la fluidité pendant six secondes, ignore les chargements, et ne change de niveau qu'après deux mesures lentes de suite. Elle baisse d'abord les effets, puis la finesse de l'image.
+
+## 4.9 Ce que le prototype mesure aujourd'hui
+
+Mesures faites sur la version du 1er janvier 2027, sans carte graphique, donc **sans chiffre de fluidité fiable**. Seul un essai sur un vrai téléphone donnera les images par seconde.
+
+| Mesure | Budget | Économie | Équilibré |
+|---|--:|--:|--:|
+| Appels de dessin, à pied dans cinq lieux | 250 | 165 à 178 | 218 à 247 |
+| Triangles, à pied dans cinq lieux | 250 000 | 176 000 à 231 000 | 269 000 à 437 000 |
+| Mémoire du jeu (hors textures et maillages) | | 187 Mo | 187 Mo |
+| Textures et maillages | | 167 Mo | 174 Mo |
+
+- **À surveiller** : au niveau Équilibré, le budget de triangles est dépassé presque partout. Le niveau Économie le respecte. Les téléphones à huit cœurs démarrent en Équilibré et descendent seuls si l'image ralentit. C'est le premier point à vérifier sur un vrai appareil.
+- **Application Android** : 136 Mo, signature vérifiée, aucune autre permission que le vibreur.
+- **Version navigateur** : 120 Mo au total, dont 83 Mo avant de jouer.
+
+## 4.10 Refaire la ville, le jeu et les tests
+
+| Besoin | Commande |
+|---|---|
+| Données ouvertes de Dakar | `tools/geo/README.md` |
+| Plan, sol, bâtiments, façades | `tools/bake/` : `plan.py`, `street.py`, `graph.py`, `maps_zone.py`, `run_tiles.sh` |
+| Repères, halle de Kermel, monument de la gare | `tools/bake/landmarks.py`, `tools/bake/halle.py`, `tools/chars/statue.py` |
+| Rues et trottoirs après une modification | `tools/refaire_reseau.sh` |
+| Personnages, tenues, portraits | `tools/chars/`, `game/tools/portraits.gd` |
+| Véhicules | `tools/vehicles/` |
+| Sons et musique | `tools/audio/effets.py`, `tools/audio/musique.py` |
+| Icône | `tools/icone/icone.py` |
+| Versions Android et navigateur | `tools/livraison/exporter.sh android web` |
+
+Les essais se lancent depuis `game/`. Un joueur automatique marche, conduit, répond aux dialogues et appuie sur les boutons comme un vrai joueur, dans un dossier de sauvegarde séparé du tien.
+
+| Essai | Ce qu'il vérifie |
+|---|---|
+| `tests/chapitre.gd` | Le chapitre entier, du train du matin au retour chez Tata Coumba |
+| `tests/activites.gd` | Café, taxi, photos, dette, location, commerces, repos, événements, portes, halle |
+| `tests/boutons.gd` | Chaque bouton de chaque page, et toutes les commandes tactiles |
+| `tests/circulation.gd` | Plusieurs minutes de circulation : blocages, chevauchements, piétons coincés |
+| `tests/voies.gd` | Aucun obstacle sur les 2 901 files |
+| `tests/sons.gd` | Chaque son demandé existe et part au bon moment |
+
+Exemple : `godot --headless --fixed-fps 60 -s res://tests/activites.gd -- cafe bavard`

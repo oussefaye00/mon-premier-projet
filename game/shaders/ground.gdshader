@@ -55,5 +55,11 @@ void fragment() {
 	OPEN_SKY(AO)
 	AO_LIGHT_AFFECT = 0.15;
 	vec3 shine = col * LAMP * z.g * g_night * 1.8;
+	if (g_wet * g_night > 0.01 && n.y > 0.8) {      // la nuit, le sol mouillé renvoie les lampadaires en longues traînées
+		vec3 eye = normalize(CAMERA_POSITION_WORLD - v_w);
+		vec3 r = reflect(-eye, normalize(mix(vec3(0.0, 1.0, 0.0), w, 0.35)));
+		float s = zone(v_w.xz + r.xz / max(r.y, 0.10) * 4.6).g;
+		shine += LAMP * s * s * (0.04 + 0.96 * pow(1.0 - clamp(eye.y, 0.0, 1.0), 4.0)) * g_wet * g_night * mix(0.35, 1.1, pud);
+	}
 	SHINE(shine)
 }

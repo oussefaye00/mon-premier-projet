@@ -22,7 +22,9 @@ class Car:
 	var xf := Transform3D.IDENTITY
 	var wait := 0.0
 	var mood := 1.0
-	var grants: Array[int] = []
+	var grants: Array[int] = []      # mouvements de carrefour accordés, devant ou en cours
+	var tail: Array = []             # [mouvement quitté, chemin fait depuis] : l'arrière du véhicule y est peut-être encore
+	var into := 0                    # rond-point où l'on a le droit d'entrer
 	var dwell := 0.0
 	var last_stop := -1
 	var bits := 0
@@ -66,12 +68,15 @@ var paused := false
 var fits: Callable                 # (position, direction, demi-largeur) -> la chaussée est-elle libre ?
 var _sib := {}
 var _occ := {}
+var _large: Array[Car] = []          # minibus, cars rapides et bus
+var _round := {}                    # rond-point -> véhicules qui y tournent ou vont y entrer
 var _users := {}
 var _req := {}
 var _sig := MultiMeshInstance3D.new()
 var _bodies: Array[AnimatableBody3D] = []
 var _refill := 0.0
 var _long := {}                    # mouvement -> dernier instant où une voiture y attendait depuis longtemps
+var _whole := {}                    # mouvement demandé -> tout l'enchaînement voulu par celui qui le demande
 var _cars_turn := {}               # passage piéton -> instant jusqu'auquel c'est au tour des voitures
 
 
@@ -243,6 +248,9 @@ func _remove(c: Car) -> void:
 	for t in c.grants:
 		_users[t] = maxi(0, int(_users.get(t, 0)) - 1)
 	c.grants.clear()
+	for q: Array in c.tail:
+		_users[q[0]] = maxi(0, int(_users.get(q[0], 0)) - 1)
+	c.tail.clear()
 	if c.body:
 		c.body.position = Vector3(0, -500 - _bodies.find(c.body) * 10, 0)
 		c.body = null
@@ -260,7 +268,7 @@ func clear() -> void:
 # ---------- itinéraire ----------
 func _extend(c: Car) -> void:
 	var l := c.lane if c.plan.is_empty() else c.plan[-1]
-	while c.plan.size() < 4:
+	while c.plan.size() < 4 or c.plan.size() < 14 and _blind(c):
 		var n := roads.nexts(l)
 		if n.is_empty():
 			return
@@ -285,12 +293,60 @@ func _extend(c: Car) -> void:
 		l = pick
 
 
+## Arrêté sur ces mouvements, gênerait-on celui qui demande le passage « o », sur tout son trajet à travers le carrefour ?
+func _in_way(under: Array[int], o: int) -> bool:
+	if under.is_empty():
+		return false
+	var wanted: Array = _whole.get(o, [o])
+	for q in under:
+		for j in range(roads.conf_first[q], roads.conf_first[q + 1]):
+			if roads.conf_id[j] in wanted:
+				return true
+	return false
+
+
+## Une voiture attend-elle depuis longtemps de croiser ce mouvement ?
+func _wanted(t: int) -> bool:
+	for j in range(roads.conf_first[t], roads.conf_first[t + 1]):
+		if time - float(_long.get(roads.conf_id[j], -9.0)) < 0.3:
+			return true
+	return false
+
+
+func _crossed(t: int) -> bool:
+	return roads.conf_first[t + 1] > roads.conf_first[t]
+
+
+## Le trajet prévu s'arrête-t-il trop tôt pour savoir si l'on pourra dégager le dernier croisement ?
+func _blind(c: Car) -> bool:
+	var need := c.wb + c.fo + c.ro + 2.0
+	for i in range(c.plan.size() - 1, -1, -1):
+		var r := roads.ring[c.plan[i]]
+		if _crossed(c.plan[i]) and (r == 0 or roads.ring[c.plan[i - 1] if i > 0 else c.lane] != r):
+			return true
+		need -= roads.lane_len[c.plan[i]]
+		if need <= 0.0:
+			return false
+	return false
+
+
 func _index() -> void:
 	_occ.clear()
+	_round.clear()
+	_large.clear()
 	for c in cars:
+		if c.model in [6, 7, 8]:
+			_large.append(c)
 		if not _occ.has(c.lane):
 			_occ[c.lane] = []
 		_occ[c.lane].append(c)
+		var g := roads.ring[c.lane]
+		if g > 0 or c.grants.is_empty():
+			c.into = 0
+		else:
+			g = c.into                       # il vient d'obtenir le droit d'entrer
+		if g > 0:
+			_round[g] = int(_round.get(g, 0)) + (2 if c.model == 8 else 1)
 
 
 # ---------- conduite ----------
@@ -336,7 +392,7 @@ func _siblings(l: int, from: int) -> Array:
 	for m in roads.nexts(from):
 		if m != l and roads.kind[m] == 1:
 			var s := 0.0
-			while s < minf(roads.lane_len[l], roads.lane_len[m]) and roads.at(l, s).distance_to(roads.at(m, s)) < 1.95:
+			while s < minf(roads.lane_len[l], roads.lane_len[m]) and roads.at(l, s).distance_to(roads.at(m, s)) < 2.25:
 				s += 0.5
 			o.append([m, s])
 	_sib[l] = o
@@ -386,11 +442,20 @@ func _drive(c: Car, dt: float) -> void:
 				lead = o.v
 				c.why = "file"
 		# un véhicule parti de la même voie vers une autre sortie occupe encore l'espace commun
-		if k >= 0 and roads.kind[l] == 1:
-			for q: Array in _siblings(l, c.lane if k == 0 else c.plan[k - 1]):
+		if roads.kind[l] == 1 and (k >= 0 or c.prev >= 0):
+			for q: Array in _siblings(l, c.prev if k < 0 else (c.lane if k == 0 else c.plan[k - 1])):
 				for o: Car in _occ.get(q[0], []):
-					if o != c and o.s - o.wb - o.ro < q[1]:
+					if o != c and o.s - o.wb - o.ro < q[1] and (k >= 0 or o.s > c.s):
 						var g := off + o.s - o.wb - o.ro - front
+						if g > -o.wb and g < room:
+							room = g
+							lead = o.v
+							c.why = "file"
+				var out := roads.next_id[roads.next_first[q[0]]] if roads.next_first[q[0] + 1] > roads.next_first[q[0]] else -1
+				for o: Car in _occ.get(out, []):        # déjà sur la voie de sortie, mais l'arrière dépasse encore
+					var tail := roads.lane_len[q[0]] + o.s - o.wb - o.ro
+					if o != c and o.prev == q[0] and tail < q[1]:
+						var g := off + tail - front
 						if g > -o.wb and g < room:
 							room = g
 							lead = o.v
@@ -422,6 +487,16 @@ func _drive(c: Car, dt: float) -> void:
 					c.why = "arret"
 		if room < off + roads.lane_len[l] - front:
 			break
+	# dans un rond-point à deux files, un bus déborde en tournant : on ne se glisse pas à côté de lui
+	if roads.ring[c.lane] > 0:
+		for o: Car in (cars if c.model == 8 else _large):
+			if o != c and o.lane != c.lane and roads.ring[o.lane] == roads.ring[c.lane] and o.xf.origin.distance_squared_to(c.xf.origin) < 400.0:
+				for q in 6:
+					var g := _hits(c, o.xf * Vector3(0, 0, o.zmid + (o.wb + o.fo + o.ro) * (q / 5.0 - 0.5)), o.w * 0.5 - 0.1, look)
+					if g < room:
+						room = g
+						lead = o.v
+						c.why = "file"
 	# le joueur, à pied ou au volant : contrôle le long de la trajectoire
 	for o: Array in obstacles:
 		var p: Vector3 = o[0]
@@ -472,42 +547,113 @@ func _drive(c: Car, dt: float) -> void:
 			c.wait = 99.0                    # fin de la zone : sera retiré dès qu'il est hors de vue
 			break
 		c.s -= roads.lane_len[c.lane]
+		if c.lane in c.grants:
+			c.grants.erase(c.lane)
+			c.tail.append([c.lane, c.s - ds])
 		c.prev = c.lane
 		c.lane = c.plan.pop_front()
 		_extend(c)
-	# rend les mouvements de carrefour une fois l'arrière sorti
-	for i in range(c.grants.size() - 1, -1, -1):
-		var t := c.grants[i]
-		if t != c.lane and not (t in c.plan) and (t != c.prev or c.s > c.wb + c.ro):
+	# rend les mouvements de carrefour une fois l'arrière sorti, ou si une voiture sans droit de passage s'est glissée devant
+	var stuck := c.v < 0.25 and c.wait > 1.0 and roads.kind[c.lane] == 0 and not c.plan.is_empty() and c.plan[0] in c.grants and _behind(c, c.lane)
+	if stuck:
+		for t in c.grants:
 			_users[t] = maxi(0, int(_users.get(t, 0)) - 1)
-			c.grants.remove_at(i)
+		c.grants.clear()
+	for i in range(c.tail.size() - 1, -1, -1):
+		c.tail[i][1] += ds
+		if c.tail[i][1] > c.wb + c.ro:
+			var t: int = c.tail[i][0]
+			_users[t] = maxi(0, int(_users.get(t, 0)) - 1)
+			c.tail.remove_at(i)
 	_place(c)
+
+
+## Quelqu'un roule-t-il devant, sur la même voie, sans avoir encore le droit de passer le carrefour ? Alors c'est à lui d'abord :
+## un droit donné à une voiture coincée derrière une autre bloquerait tout le carrefour.
+func _behind(c: Car, ap: int) -> bool:
+	for o: Car in _occ.get(ap, []):
+		if o != c and (ap != c.lane or o.s > c.s) and not o.plan.is_empty() and roads.kind[o.plan[0]] == 1 and not (o.plan[0] in o.grants):
+			return true
+	return false
 
 
 ## Demande le droit de s'engager : feu vert, mouvements concurrents libres, place à la sortie.
 func _ask(c: Car, k: int, dist: float) -> bool:
 	var ap := c.lane if k == 0 else c.plan[k - 1]
+	if _behind(c, ap):
+		c.why = "file"
+		return false
 	if roads.phase[ap] >= 0:
 		var st := signal_state(roads.node[ap], roads.phase[ap])
 		if st == 0 or (st == 1 and dist > c.v * c.v / (2.0 * 4.5)):
 			c.why = "feu"
 			return false
-	var chain: Array[int] = []
+	var chain: Array[int] = []               # mouvements à franchir d'une traite : on ne s'arrête jamais en travers d'un croisement
+	var last := -1
+	var need := c.wb + c.fo + c.ro + 1.5
 	var i := k
-	while i < c.plan.size():                 # enchaînement de mouvements courts : tout ou rien
+	var d := 0.0
+	var inside := roads.ring[ap]
+	if inside > 0 and roads.ring[c.plan[k]] == inside:
+		chain.append(c.plan[k])              # déjà dans le rond-point : on avance derrière la voiture de devant, ceux qui entrent attendent
+		i = c.plan.size()
+		if _wanted(c.plan[k]):               # sauf si quelqu'un veut couper l'anneau ici : on ne s'arrête pas devant lui
+			last = k
+	while i < c.plan.size():
 		var t := c.plan[i]
+		if i > k and roads.ring[t] > 0 and roads.ring[c.plan[i - 1]] == roads.ring[t]:
+			if last < 0:
+				break
+			d += roads.lane_len[t]           # une fois dans l'anneau, on avance de proche en proche
+			if d >= need:
+				break
+			i += 1
+			continue
 		if roads.kind[t] == 1:
 			chain.append(t)
-		elif roads.lane_len[t] > c.wb + c.fo + c.ro + 3.0:
-			var free := roads.lane_len[t]
-			for o: Car in _occ.get(t, []):
-				free = minf(free, o.s - o.wb - o.ro + o.v * 1.5)
-			if free < c.wb + c.fo + c.ro + 1.5:
-				c.why = "sortie pleine"
-				c.by = t
-				return false
-			break
+		if _crossed(t):
+			last = i
+			d = 0.0
+		elif last >= 0:
+			d += roads.lane_len[t]
+			if d >= need:
+				break
+		elif roads.kind[t] == 0:
+			break                            # rien à gêner jusqu'ici : on suit simplement la voiture de devant
 		i += 1
+	var into := 0                            # rond-point où l'on entre
+	for j in range(k, mini(last + 2, c.plan.size())):
+		if roads.ring[c.plan[j]] > 0 and roads.ring[c.plan[j]] != inside:
+			into = roads.ring[c.plan[j]]
+			break
+	if into > 0 and _round.get(into, 0) >= maxi(4, int(roads.ring_len[into] / 13.0)) - 2 + mini(4, int(c.wait / 8.0)):
+		c.why = "anneau plein"               # à moitié rempli, l'anneau coule ; plein, il se bloquerait pour de bon. Celui qui attend depuis longtemps passe avant les autres
+		return false
+	if c.wait > (16.0 if into > 0 else 9.0) and dist < 5.0:      # patiente depuis longtemps : les autres le laissent passer
+		for t in chain:
+			_long[t] = time
+			_whole[t] = chain
+	if last >= 0:                            # y aura-t-il la place de dégager entièrement le dernier croisement ?
+		for j in range(k - 1, last + 1):     # ceux qui s'y engagent déjà prendront leur part
+			for o: Car in _occ.get(c.lane if j < 0 else c.plan[j], []):
+				if o != c and (j >= 0 or o.s > c.s) and last + 1 < c.plan.size() and c.plan[last + 1] in o.plan:
+					need += o.wb + o.fo + o.ro + 1.9
+		d = 0.0
+		for j in range(last + 1, c.plan.size()):
+			var t := c.plan[j]
+			for o: Car in _occ.get(t, []):
+				if o != c and d + o.s - o.wb - o.ro + (o.v * 1.5 if roads.lane_len[t] - o.s > 12.0 or not o.plan.is_empty() and o.plan[0] in o.grants else 0.0) < need:
+					c.why = "sortie pleine"
+					c.by = t
+					return false
+			for x in range(roads.cross_first[t], roads.cross_first[t + 1]):
+				if d + roads.cross_s[x] < c.wb + c.fo + c.ro + 1.0 and busy.get(roads.cross_id[x], 0) > 0:
+					c.why = "pieton"
+					_impatient(c, roads.cross_id[x])
+					return false
+			d += roads.lane_len[t]
+			if d > need + 9.0:
+				break
 	for t in chain:                          # ne s'engage pas si un passage du carrefour est occupé : il bloquerait tout le monde
 		for j in range(roads.cross_first[t], roads.cross_first[t + 1]):
 			var x := roads.cross_id[j]
@@ -515,9 +661,16 @@ func _ask(c: Car, k: int, dist: float) -> bool:
 				c.why = "pieton"
 				_impatient(c, x)
 				return false
-	if c.wait > 9.0 and dist < 5.0:           # patiente depuis longtemps : les autres le laissent passer
-		for t in chain:
-			_long[t] = time
+	# arrêté ici, l'arrière resterait en travers d'un croisement : il dégage d'abord, sans politesse, sinon il bloque celui qu'il laisse passer
+	var under: Array[int] = []
+	var back := c.wb + c.fo + c.ro + 0.6
+	for j in range(k - 1, -3, -1):
+		var q := c.plan[j] if j >= 0 else (c.lane if j == -1 else c.prev)
+		if q < 0 or back <= 0.0:
+			break
+		if _crossed(q):
+			under.append(q)
+		back -= roads.lane_len[q]
 	for t in chain:
 		if t in c.grants:
 			continue
@@ -527,28 +680,35 @@ func _ask(c: Car, k: int, dist: float) -> bool:
 				c.why = "priorite"
 				c.by = o
 				return false
-			if c.wait < 9.0 and time - float(_long.get(o, -9.0)) < 0.3:
+			if c.wait < 9.0 and time - float(_long.get(o, -9.0)) < 0.3 and not _in_way(under, o):
 				c.why = "priorite"
 				c.by = o
 				return false
 			var n: int = _users.get(o, 0)
 			if o in c.grants:
 				n -= 1
+			for q: Array in c.tail:
+				if q[0] == o:
+					n -= 1
 			if n > 0:
 				c.why = "priorite"
 				c.by = o
 				return false
-			if roads.rank[o] > roads.rank[t] and c.wait < 7.0 and time - float(_req.get(o, -9.0)) < 0.12:
+			if (roads.rank[o] > roads.rank[t] and c.wait < 7.0 and inside == 0 or into > 0 and roads.ring[o] == into and c.wait < 16.0) and time - float(_req.get(o, -9.0)) < 0.12 and not _in_way(under, o):
 				c.why = "priorite"
 				c.by = o
 				return false
 	if dist < 2.5 + c.v * 2.2:
 		for t in chain:
 			_req[t] = time
+			_whole[t] = chain
 	for t in chain:
 		if not (t in c.grants):
 			c.grants.append(t)
 			_users[t] = int(_users.get(t, 0)) + 1
+	if into > 0:
+		c.into = into
+		_round[into] = int(_round.get(into, 0)) + 1
 	return true
 
 

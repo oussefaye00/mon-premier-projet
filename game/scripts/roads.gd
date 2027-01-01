@@ -31,7 +31,7 @@ extends Resource
 @export var ped_acc: PackedFloat32Array
 @export var ped_len: PackedFloat32Array
 @export var ped_room: PackedFloat32Array     # place libre à gauche puis à droite, par point
-@export var ped_block: PackedByteArray       # 1 : passage réellement obstrué, à éviter
+@export var ped_block: PackedByteArray       # 1 : passage réellement obstrué ; 2 : ne mène nulle part (îlot sans trottoir)
 @export var ped_a: PackedInt32Array
 @export var ped_b: PackedInt32Array
 @export var ped_kind: PackedInt32Array        # 0 trottoir, 1 passage piéton, 2 traversée sans marquage, 3 place
@@ -46,6 +46,8 @@ extends Resource
 @export var sig_node: PackedInt32Array
 @export var sig_phase: PackedInt32Array
 @export var node_pos: PackedVector3Array
+@export var ring: PackedByteArray            # numéro du rond-point dont cette voie forme l'anneau, 0 ailleurs ; on y a la priorité sur ceux qui entrent
+@export var ring_len: PackedFloat32Array     # tour de chaque rond-point, en mètres ([0] inutilisé)
 
 var _grid := {}
 var _pgrid := {}
@@ -95,11 +97,139 @@ func ped_at(l: int, s: float) -> Vector3:
 
 
 func blocked(l: int) -> bool:
-	return l < ped_block.size() and ped_block[l] == 1
+	return l < ped_block.size() and ped_block[l] > 0
 
 
 func nexts(l: int) -> PackedInt32Array:
 	return next_id.slice(next_first[l], next_first[l + 1])
+
+
+## Écarte les passages qui ne mènent nulle part : sans cela, des passants tournent en rond sur un îlot ou au milieu d'un carrefour.
+func prune_walks() -> int:
+	ped_block.resize(ped_len.size())
+	var nodes := adj_first.size() - 1
+	var home := PackedInt32Array()           # morceau de trottoir auquel appartient chaque nœud
+	home.resize(nodes)
+	home.fill(-1)
+	var size := PackedFloat32Array()
+	for n in nodes:
+		if home[n] >= 0:
+			continue
+		var st := PackedInt32Array([n])
+		home[n] = size.size()
+		var total := 0.0
+		while not st.is_empty():
+			var m := st[st.size() - 1]
+			st.resize(st.size() - 1)
+			for i in range(adj_first[m], adj_first[m + 1]):
+				var l := adj_id[i]
+				if ped_kind[l] in [0, 3]:
+					total += ped_len[l] * 0.5
+					var o := ped_b[l] if ped_a[l] == m else ped_a[l]
+					if home[o] < 0:
+						home[o] = size.size()
+						st.append(o)
+		size.append(total)
+	var ways := PackedInt32Array()
+	ways.resize(nodes)
+	for l in ped_len.size():
+		if ped_block[l] == 2:
+			ped_block[l] = 0
+		if ped_block[l] == 0:
+			ways[ped_a[l]] += 1
+			ways[ped_b[l]] += 1
+	var cut := 0
+	var more := true
+	while more:
+		more = false
+		for l in ped_len.size():
+			if ped_block[l] > 0:
+				continue
+			for n: int in [ped_a[l], ped_b[l]]:
+				if size[home[n]] < 25.0 and ways[n] <= 1:
+					ped_block[l] = 2
+					ways[ped_a[l]] -= 1
+					ways[ped_b[l]] -= 1
+					cut += 1
+					more = true
+					break
+	return cut
+
+
+## Repère les ronds-points : une boucle courte, toujours à gauche, sans virage serré. Un tour de pâté de maisons, lui, a des angles droits.
+func find_rings() -> void:
+	ring.resize(lane_len.size())
+	ring.fill(0)
+	ring_len = PackedFloat32Array([0.0])
+	for l in lane_len.size():
+		if kind[l] == 0 and ring[l] == 0:
+			var way := PackedInt32Array([l])
+			if _loop(l, way, lane_len[l], _bend(l)):
+				var total := 0.0
+				for t in way:
+					ring[t] = ring_len.size()
+					total += lane_len[t]
+				ring_len.append(total)
+	# deuxième file du même anneau : elle longe la première d'un bout à l'autre, dans le même sens
+	var mark: Array[PackedVector3Array] = []
+	var whose := PackedInt32Array()
+	for l in lane_len.size():
+		if ring[l] > 0:
+			for s in range(0, int(lane_len[l]) + 1):
+				mark.append(PackedVector3Array([at(l, s), dir(l, s)]))
+				whose.append(ring[l])
+	var second := {}
+	for l in lane_len.size():
+		if ring[l] > 0:
+			continue
+		var along := 0
+		for k in 5:
+			var p := at(l, lane_len[l] * k * 0.25)
+			var d := dir(l, lane_len[l] * k * 0.25)
+			var near := 0
+			for i in mark.size():
+				var m := mark[i]
+				if absf(m[0].x - p.x) < 5.2 and m[0].distance_squared_to(p) < 27.0 and m[1].dot(d) > 0.75:
+					near = whose[i]
+					break
+			along = near
+			if near == 0:
+				break
+		if along > 0:
+			second[l] = along
+	for l: int in second:
+		ring[l] = second[l]
+
+
+## Angle dont on tourne en suivant une voie, en radians, positif vers la gauche.
+func _bend(l: int) -> float:
+	var a := 0.0
+	for i in range(lane_first[l] + 1, lane_first[l + 1] - 1):
+		var u := lane_pts[i] - lane_pts[i - 1]
+		var v := lane_pts[i + 1] - lane_pts[i]
+		if u.length_squared() > 0.0001 and v.length_squared() > 0.0001:
+			a += atan2(u.z * v.x - u.x * v.z, u.x * v.x + u.z * v.z)
+	return a
+
+
+func _loop(goal: int, way: PackedInt32Array, length: float, angle: float) -> bool:
+	if length > 260.0 or way.size() > 40 or angle > TAU + 0.8 or angle < -0.5:
+		return false
+	for t in nexts(way[way.size() - 1]):
+		if t == goal:
+			if absf(angle - TAU) < 0.9:
+				return true
+			continue
+		if t in way:
+			continue
+		var b := _bend(t)
+		if b < -0.35 or b > (1.15 if kind[t] == 1 else 2.6):
+			continue
+		way.append(t)
+		if _loop(goal, way, length + lane_len[t], angle + b):
+			return true
+		way.resize(way.size() - 1)
+	return false
 
 
 ## Liens avec le grand réseau, par voie : bit 1, on peut y arriver ; bit 2, on peut en repartir. 0 : bout de rue isolé, jamais utilisé par le guidage.

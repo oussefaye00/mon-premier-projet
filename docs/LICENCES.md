@@ -20,3 +20,29 @@ La base dérivée d'OpenStreetMap (dalles du monde) reste sous ODbL. Les scripts
 |---|---|
 | Godot Engine | MIT |
 | Blender (outil de fabrication, non distribué) | GPL, les modèles produits appartiennent au projet |
+| Jolt Physics (intégré à Godot) | MIT |
+| Godot, bibliothèques intégrées | MIT et licences compatibles, liste complète sur [godotengine.org/license](https://godotengine.org/license/) |
+
+## Personnages
+
+| Ressource | Licence | Usage |
+|---|---|---|
+| Corps [MakeHuman](http://www.makehumancommunity.org/) et MPFB | CC0 | Corps de base, retravaillés |
+| Animations [Quaternius](https://quaternius.com/) (Universal Animation Library) | CC0 | Marche, course, gestes |
+| Animations [mesh2motion](https://mesh2motion.org/) | CC0 | Gestes complémentaires |
+| Vêtements, tissus, visages, coiffures | Créés pour le jeu | |
+
+La licence CC0 ne demande aucune mention. Le jeu cite quand même ses sources.
+
+## Lettres et symboles
+
+| Ressource | Licence |
+|---|---|
+| Lilita One, Baloo 2, Rubik, Caveat Brush, Bangers, Lobster, Shrikhand, Bungee, Anton, Archivo Black, Barlow | [SIL Open Font License 1.1](https://openfontlicense.org/) |
+| [Material Symbols](https://github.com/google/material-design-icons) (Google), sous-ensemble | Apache 2.0 |
+
+## Créé pour le jeu
+
+- Ville, façades, textures, enseignes, véhicules, objets : générés par les scripts de `tools/`.
+- Musique et 66 sons : synthèse, par `tools/audio/`. Aucun enregistrement, aucun morceau existant.
+- Icône, image d'accueil, textes, personnages et histoire.

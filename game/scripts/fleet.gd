@@ -11,13 +11,17 @@ var far_d := 340.0
 var data: VehicleData
 var mat: ShaderMaterial
 var blob: MultiMeshInstance3D
+var beam: MultiMeshInstance3D           # lumière des phares sur la chaussée
+var guests: Callable                      # donne les véhicules du joueur : ombre et phares comme les autres
 var _mm: Array[MultiMesh] = []
 var _node: Array[MultiMeshInstance3D] = []
 var _parked := PackedInt32Array()          # nombre de garés dans chaque lot
 var _live := PackedInt32Array()
 var _blob_parked := 0
 var _blob_live := 0
+var _beams := 0
 var _cars: Array = []                      # garés connus : [modèle, Transform3D, teinte, position]
+var _solid := {}                           # dalle -> volume physique de ses voitures garées
 var _last := Vector3.INF
 var _lastf := Vector3.ZERO
 var _eye := Vector3.ZERO
@@ -53,11 +57,14 @@ func _ready() -> void:
 	pm.size = Vector2.ONE
 	blob = MultiMeshInstance3D.new()
 	blob.multimesh = _multi(pm, 220)
-	var bm := ShaderMaterial.new()
-	bm.shader = load("res://shaders/blob.gdshader")
-	blob.material_override = bm
-	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(blob)
+	beam = MultiMeshInstance3D.new()
+	beam.multimesh = _multi(pm, 40)
+	for q: Array in [[blob, "blob"], [beam, "beam"]]:
+		var bm := ShaderMaterial.new()
+		bm.shader = load("res://shaders/%s.gdshader" % q[1])
+		q[0].material_override = bm
+		q[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(q[0])
 
 
 func _multi(mesh: Mesh, cap: int) -> MultiMesh:
@@ -78,9 +85,27 @@ func set_parked(city: City) -> void:
 	for id: Vector2i in city.slots:
 		var s: City.Slot = city.slots[id]
 		var p := s.data.parked
+		var fresh := not _solid.has(id)
+		if fresh:
+			_solid[id] = StaticBody3D.new()
+			_solid[id].collision_layer = 4
+			_solid[id].collision_mask = 0
 		for i in range(0, p.size(), 6):
 			var pos := s.data.origin + Vector3(p[i + 1], p[i + 2], p[i + 3])
 			_cars.append([int(p[i]), parked_xf(pos, p[i + 4]), p[i + 5], pos])
+			if fresh:
+				var d: Dictionary = data.dims[MODELS[int(p[i])]]
+				var c := CollisionShape3D.new()
+				c.shape = BoxShape3D.new()
+				c.shape.size = Vector3(d.W, d.H - 0.25, d.L)
+				c.transform = parked_xf(pos, p[i + 4]).translated_local(Vector3(0, d.H * 0.5 + 0.12, 0))
+				_solid[id].add_child(c)
+		if fresh:
+			add_child(_solid[id])
+	for id: Vector2i in _solid.keys():
+		if not city.slots.has(id):
+			_solid[id].queue_free()
+			_solid.erase(id)
 	_last = Vector3.INF
 
 
@@ -109,6 +134,7 @@ func begin(eye: Transform3D) -> void:
 	for i in _live.size():
 		_live[i] = _parked[i]
 	_blob_live = _blob_parked
+	_beams = 0
 
 
 static func tint(model: int, h: int) -> Color:
@@ -120,12 +146,21 @@ static func tint(model: int, h: int) -> Color:
 func put(model: int, xf: Transform3D, paint: Color, spin: float, steer: float, bits: int) -> void:
 	var e := xf.origin - _eye
 	var d := e.length()
-	if d > far_d or (d > 12.0 and e.dot(_fwd) < d * 0.1):
+	if bits & 2:
+		_light(xf, MODELS[model], d)
+	if d > far_d or (d > 12.0 and e.dot(_fwd) < d * 0.1) or (d < 8.0 and _inside(xf, MODELS[model])):
 		return
 	_add(_live, model, xf, paint, spin, steer, bits, d)
 	if d < 60.0 and _blob_live < 220:
 		_shade(_blob_live, xf, MODELS[model], d)
 		_blob_live += 1
+
+
+## La caméra se trouve dans la caisse : on ne dessine pas ce véhicule, sinon il boucherait la vue.
+func _inside(xf: Transform3D, nm: String) -> bool:
+	var q: Dictionary = data.dims[nm]
+	var p := (_eye - xf.origin) * xf.basis
+	return absf(p.x) < q.W * 0.5 + 0.15 and absf(p.z) < q.L * 0.5 + 0.15 and p.y > -0.2 and p.y < q.H + 0.12
 
 
 func _add(count: PackedInt32Array, model: int, xf: Transform3D, paint: Color, spin: float, steer: float, bits: int, d: float) -> void:
@@ -151,7 +186,30 @@ func _shade(i: int, xf: Transform3D, nm: String, d: float) -> void:
 	blob.multimesh.set_instance_color(i, Color(0, 0, 0, 0.62 * smoothstep(60.0, 40.0, d)))
 
 
+## Nappe de lumière devant les phares. On la voit arriver avant la voiture qui nous suit.
+func _light(xf: Transform3D, nm: String, d: float) -> void:
+	if d > 95.0 or _beams >= 40 or (xf.origin + xf.basis.z * 12.0 - _eye).dot(_fwd) < 0.0:
+		return
+	var q: Dictionary = data.dims[nm]
+	var b := xf.basis * Basis.from_scale(Vector3(5.4 + q.W * 2.2, 1.0, 19.0))
+	beam.multimesh.set_instance_transform(_beams, Transform3D(b, xf * Vector3(0, 0.03, q.L * 0.5 + 9.2)))
+	beam.multimesh.set_instance_color(_beams, Color(1, 1, 1, smoothstep(95.0, 55.0, d)))
+	_beams += 1
+
+
 func finish() -> void:
+	if guests.is_valid():
+		for r: Ride in guests.call():
+			if r.visible and r.is_inside_tree():
+				var xf := r.get_global_transform_interpolated()
+				var d := xf.origin.distance_to(_eye)
+				if d < 60.0 and _blob_live < 220:
+					_shade(_blob_live, xf, r.model, d)
+					_blob_live += 1
+				if r.driving and r.lights_on:
+					_light(xf, r.model, d)
+	beam.visible = _beams > 0
+	beam.multimesh.visible_instance_count = _beams
 	for k in _mm.size():
 		var n := _live[k]
 		_node[k].visible = n > 0

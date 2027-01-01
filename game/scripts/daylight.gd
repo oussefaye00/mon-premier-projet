@@ -163,17 +163,19 @@ func apply(_force := false) -> void:
 		sun.light_color = Color(1.0, 0.58, 0.32).lerp(Color(1.0, 0.93, 0.82), smoothstep(0.0, 0.55, d.y))
 	else:
 		sun.light_energy = 0.36 * smoothstep(0.03, 0.15, -d.y) * (1.0 - storm * 0.7)
-		sun.light_color = Color(0.55, 0.68, 1.0)
+		sun.light_color = Color(0.64, 0.74, 1.0)
 	# la nuit, une lueur de ville remplace en partie la lumière du ciel : on doit toujours voir où l'on marche
 	env.ambient_light_sky_contribution = lerpf(1.0, 0.35, night)
-	env.ambient_light_color = Color(0.36, 0.40, 0.58)
-	env.ambient_light_energy = lerpf(1.25, 0.78, night)
+	env.ambient_light_color = Color(0.36, 0.40, 0.58).lerp(Color(0.43, 0.44, 0.55), night)
+	env.ambient_light_energy = lerpf(1.25, 1.45, night)
+	env.adjustment_saturation = lerpf(1.08, 0.94, night)      # le rendu écrase les tons sombres et les sature : on compense la nuit
+	env.adjustment_contrast = lerpf(1.04, 1.0, night)
 	if indoor:
 		env.ambient_light_color = Color(1.0, 0.95, 0.87).lerp(Color(1.0, 0.80, 0.58), night)
 		env.ambient_light_energy = lerpf(0.62, 0.40, night)
 	env.background_energy_multiplier = 1.0
 	var fog := Color(0.62, 0.70, 0.78).lerp(Color(0.78, 0.70, 0.58), haze)
-	fog = fog.lerp(Color(0.62, 0.40, 0.28), dusk * 0.7).lerp(Color(0.33, 0.35, 0.37), storm * 0.8).lerp(Color(0.020, 0.024, 0.040), night)
+	fog = fog.lerp(Color(0.62, 0.40, 0.28), dusk * 0.7).lerp(Color(0.33, 0.35, 0.37), storm * 0.8).lerp(Color(0.185, 0.185, 0.225), night)
 	env.fog_light_color = fog
 	env.fog_density = lerpf(0.00010, 0.0011, haze * haze) + storm * 0.0018
 	env.fog_light_energy = 1.0
@@ -189,7 +191,7 @@ func apply(_force := false) -> void:
 ## Lumière du ciel reçue selon l'orientation, mesurée dans le jeu : corrige l'addition du soleil sous OpenGL et WebGL, et éclaire les claustras vus de l'intérieur.
 func _ambient(storm: float) -> void:
 	var k := Vector3.ONE.lerp(Vector3(0.42, 0.20, 0.17), dusk) * (1.0 - night) * lerpf(1.0, 0.45, storm)
-	var n := Vector3(0.062, 0.078, 0.163) * night
+	var n := Vector3(0.170, 0.185, 0.287) * night
 	var up := (Vector3(0.327, 0.605, 1.206) + Vector3(0.332, 0.171, -0.216) * haze + Vector3(0.718, 0.559, 0.169) * cloud) * k + n
 	var side := (Vector3(0.441, 0.577, 0.783) + Vector3(0.211, 0.081, -0.111) * haze + Vector3(0.273, 0.176, 0.058) * cloud) * k + n
 	RenderingServer.global_shader_parameter_set("g_sky_up", Vector4(up.x, up.y, up.z, 1.0 if sun.shadow_enabled and sun.visible else 0.0))

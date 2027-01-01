@@ -17,9 +17,11 @@ func _go() -> void:
 	w.set_process(false)
 	var r := w.roads
 	var list := []
+	var lanes := 0
 	for l in r.lane_len.size():
-		if r.open[l] == 0:
+		if r.open[l] == 0 or r.kind[l] == 1 and r.nexts(l).is_empty():      # ruelles fermées, et mouvements vers une voie supprimée : personne n'y roule
 			continue
+		lanes += 1
 		var s := 0.0
 		while s <= r.lane_len[l]:
 			var p := r.at(l, s)
@@ -39,6 +41,7 @@ func _go() -> void:
 			last = q[0]
 			while w.city.settle(p, 60000) < 1.0:
 				pass
+			w.fleet.set_parked(w.city)
 			await physics_frame
 			await physics_frame
 		n += 1
@@ -57,7 +60,7 @@ func _go() -> void:
 			if not store.has(k):
 				store[k] = []
 			store[k].append([q[2], p])
-	print("part %d : %d points, %d voies avec un obstacle, %d voies qui mordent un trottoir" % [part, n, bad.size(), kerb.size()])
+	print("part %d : %d points (%d voies au total), %d voies avec un obstacle, %d voies qui mordent un trottoir" % [part, n, lanes, bad.size(), kerb.size()])
 	for k: String in bad:
 		var l := int(k)
 		print("O voie %s type %d rang %d long %.1f, %d points de %.0f à %.0f, premier %s %s" % [k, r.kind[l], r.rank[l], r.lane_len[l], bad[k].size(), bad[k][0][0], bad[k][-1][0], bad[k][0][1].snappedf(0.1), r.names[r.name_id[l]] if r.name_id[l] >= 0 else ""])

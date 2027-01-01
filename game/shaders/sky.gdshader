@@ -28,11 +28,12 @@ void sky() {
 	c += warm * dusk * g * exp(-y * 4.5) * 1.15;
 	c += vec3(0.34, 0.20, 0.32) * dusk * exp(-y * 3.0) * 0.35;
 	c *= day;
-	c += vec3(0.0055, 0.0095, 0.022) * night * (1.0 + 1.6 * exp(-y * 5.0)) + vec3(0.045, 0.026, 0.012) * night * exp(-y * 9.0);
+	c += vec3(0.010, 0.015, 0.030) * night * (1.0 + 1.3 * exp(-y * 5.0)) + vec3(0.050, 0.031, 0.018) * night * exp(-y * 8.0);
 	// étoiles, lune
 	if (!AT_CUBEMAP_PASS && night > 0.2 && d.y > 0.0) {
-		vec3 q = floor(d * 190.0);
-		float s = step(0.9975, hash(q)) * smoothstep(0.02, 0.3, y);
+		vec3 p = d * 190.0;
+		vec3 q = floor(p);
+		float s = step(0.9965, hash(q)) * smoothstep(0.02, 0.3, y) * smoothstep(0.40, 0.08, length(p - q - 0.5));
 		c += vec3(0.8, 0.86, 1.0) * s * hash(q + 7.0) * 0.7 * night * (1.0 - cloud * 0.7);
 	}
 	float mm = dot(d, moon_dir);
@@ -45,10 +46,10 @@ void sky() {
 		float a = smoothstep(th, th + 0.20, n) * smoothstep(0.015, 0.16, d.y);
 		float lit = clamp(0.55 + (n - th) * -1.1 + 0.35 * pow(max(mu, 0.0), 6.0), 0.0, 1.2);
 		vec3 cc = mix(vec3(0.52, 0.55, 0.62), vec3(1.0, 0.985, 0.95), lit) * day * mix(1.0, 0.24, dusk) + warm * dusk * (0.25 + g) * 0.55 * day;
-		cc = mix(cc, vec3(0.20, 0.215, 0.24) * day, storm * 0.85) + vec3(0.012, 0.014, 0.02) * night;
+		cc = mix(cc, vec3(0.20, 0.215, 0.24) * day, storm * 0.85) + vec3(0.026, 0.025, 0.030) * night;
 		c = mix(c, cc, a * 0.92);
 	}
-	c = mix(c, vec3(0.30, 0.31, 0.33) * day * mix(1.0, 0.3, dusk), storm * 0.75);
+	c = mix(c, vec3(0.30, 0.31, 0.33) * day * mix(1.0, 0.3, dusk) + vec3(0.034, 0.030, 0.031) * night, storm * 0.75);      // la nuit, la ville éclaire les nuages par-dessous
 	// disque solaire
 	if (!AT_CUBEMAP_PASS) {
 		c += vec3(1.0, 0.86, 0.62) * smoothstep(0.99985, 0.99994, mu) * 14.0 * day * (1.0 - storm);

@@ -513,15 +513,18 @@ func _rue() -> void:
 	var s := g.state
 	var hi := int(s.stats.saluts)
 	var near: Crowd.Ped = null
+	var tried := {}
 	for k in 30:
 		near = null
 		for d in g.world.crowd.peds:
-			if not d.dead and (near == null or d.pos.distance_to(g.at()) < near.pos.distance_to(g.at())):
+			if not d.dead and not tried.has(d) and (near == null or d.pos.distance_to(g.at()) < near.pos.distance_to(g.at())):
 				near = d
 		if near and near.pos.distance_to(g.at()) > 2.0:
 			await walk(near.pos, 1.7, 3.0)
 		if (g.hud.prompt.get("label", "") as String).contains("Saluer"):
 			break
+		if near and near.pos.distance_to(g.at()) < 2.2:
+			tried[near] = true               # devant une boutique, c'est « Acheter » qui s'affiche : on salue quelqu'un d'autre
 	await press("Saluer")
 	await frames(5)
 	check(int(s.stats.saluts) == hi + 1, "saluer un passant")

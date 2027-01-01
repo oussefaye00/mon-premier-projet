@@ -24,7 +24,7 @@ Le carnet est aussi l'outil du joueur : journal des missions, carte, et collecti
 
 | Personnage | Rôle |
 |---|---|
-| **Le héros / l'héroïne** | Prénom, silhouette et tenues au choix du joueur |
+| **Le héros** | Prénom et tenues au choix du joueur. Un seul corps, masculin, dans le prototype ; une héroïne est prévue ensuite |
 | **Tonton Ibou** | L'oncle taximan disparu |
 | **Tata Coumba** | Vend du café Touba devant la Gare, membre de la tontine |
 | **Vieux Sarr** | Ancien cheminot, gardien à la Place de l'Indépendance, voit tout |
@@ -59,15 +59,15 @@ Nouveau lieu, nouvelle page ← débloquer (véhicule, tenue, prix, quartier)
 | Thiéboudienne en gargote | 1 000 F | À valider |
 | Course de taxi au Plateau | 1 000 à 2 500 F, se négocie | À valider |
 
-**Confiance.** Une jauge par quartier, plus un niveau de réputation général : *Inconnu*, *Visage connu*, *Personne de parole*, *Enfant du quartier*. Elle monte avec les services rendus et les politesses, elle baisse avec les accidents, les retards et les promesses non tenues. Elle change les prix, les dialogues et les missions proposées.
+**Confiance.** Une jauge par personnage important, plus un niveau de réputation général (dans le prototype ; une jauge par quartier viendra avec le deuxième quartier) : *Inconnu*, *Visage connu*, *Personne de parole*, *Enfant du quartier*. Elle monte avec les services rendus et les politesses, elle baisse avec les accidents, les retards et les promesses non tenues. Elle change les prix, les dialogues et les missions proposées.
 
 **Progression.** Quatre compétences qui montent quand on les pratique : *Marche* (endurance), *Volant* (adhérence, pourboires), *Tchatche* (marchandage), *Débrouille* (nombre d'objets portés, récompenses).
 
 **Dialogues.** Choix réels avec conséquences. Saluer d'abord compte : au Sénégal, on ne demande rien sans avoir salué. Les phrases en wolof sont courtes, traduites, et devront être relues par toi ou un locuteur natif.
 
-**Véhicules.** Taxi, voiture particulière, moto, puis car rapide et minibus. Conduite avec accélération, frein, frein à main, marche arrière, klaxon, caméra extérieure et intérieure.
+**Véhicules.** Le taxi d'Ibou, puis une moto et une petite voiture en location. Cars rapides, minibus et bus circulent, mais ne se conduisent pas encore. Conduite avec accélération, frein, frein à main, marche arrière, klaxon, caméra extérieure et intérieure, rétroviseurs.
 
-**Ville vivante.** Circulation qui respecte les sens uniques et les priorités, passants qui marchent, s'arrêtent et réagissent, marchés, boutiques avec horaires, conversations à la volée. Événements calmes : objet perdu, panne de voiture, touriste égaré, averse, coupure de courant du quartier.
+**Ville vivante.** Circulation qui respecte les sens uniques et les priorités, passants qui marchent, s'arrêtent et réagissent, marchés, boutiques avec horaires, conversations à la volée. Événements calmes : portefeuille perdu à rendre, touriste égaré, panier à porter, averse. Prévus plus tard : panne de voiture, coupure de courant.
 
 **Temps.** Une journée dure 48 minutes. Le soleil suit la vraie latitude de Dakar. Météo : ciel clair, brume d'harmattan, nuages, pluie en saison.
 
@@ -98,7 +98,9 @@ Musique originale : kora et percussions de synthèse, tempo selon l'heure et la 
 |---|---|
 | Zone | Plateau, 1,4 × 1,4 km, tracé réel |
 | Mission 1 | **Le train du matin** : sortir de la Gare, rencontrer Tata Coumba, porter le thermos au Vieux Sarr |
-| Mission 2 | **Les clés du taxi** : retrouver le taxi de l'oncle, conduire Sokhna sans la secouer |
-| Mission 3 | **La page déchirée** : Kermel puis Sandaga, et un choix : payer la dette ou demander un délai |
-| Activités | Courses de taxi, livraisons de café, photos des immeubles du Plateau |
+| Mission 2 | **Les clés du taxi** : obtenir les clés auprès de Pape, retrouver le taxi de l'oncle, prendre Sokhna devant l'Hôtel de Ville et la conduire à la Cathédrale sans la secouer |
+| Mission 3 | **La page déchirée** : interroger les vendeurs de Kermel, trouver l'atelier de Maïmouna face à Sandaga, et choisir : payer 25 000 F, demander trois jours de délai, ou marchander si l'on a assez de réputation |
+| Mission secondaire | **Quarante-deux et huit** : photographier huit lieux pour Sokhna, notés selon le cadrage et la lumière |
+| Activités | Courses de taxi avec jauge de confort, livraisons de café qui refroidit, événements de rue, location d'une moto ou d'une voiture |
+| Lieux où l'on entre | Chambre, gargote, atelier, boutique, halle de Kermel |
 | Systèmes | Marche, course, saut, conduite, circulation, passants, dialogues, argent, confiance, sac, tenues, sauvegarde, jour/nuit, météo, carte |
