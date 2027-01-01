@@ -1,5 +1,7 @@
 # 3. Document de conception du jeu (GDD)
 
+> Document de la version 0.1. Depuis la version 0.2, le jeu est un monde ouvert sans histoire ni missions.
+
 **Titre de travail : DAKAR LIFE.** Un jeu mobile nommé « Dakar City Life » existe déjà sur Google Play. Le nom devra être tranché avant toute publication (voir [budget](06-budget.md)).
 
 ## 3.1 L'idée en une phrase

@@ -50,7 +50,7 @@ void fragment() {
 	vec4 b = texture(tex_b, vec3(uv, L));
 	col = a.rgb;
 	if (!cap && k != 11 && k != 10 && e < (k >= 13 ? 0.55 : 0.28) + rag * (k >= 13 ? 1.3 : 0.55)) { discard; }      // bord rongé par le sable
-	if (k == 10 && e < 0.1 + rag * 0.5) { discard; }
+	if (k == 10 && e < 0.06 + rag * 0.16) { discard; }
 	if (k <= 8) {
 		vec3 c2 = tx(texture(tex_a, vec3(uv.yx * 0.19 + 0.37, 0.0)).rgb);
 		col *= 0.72 + dot(c2, vec3(0.33)) / 0.36 * 0.28;
@@ -102,7 +102,7 @@ void fragment() {
 	if (k == 11) {
 		col = mix(vec3(0.46, 0.44, 0.40), col, 0.35) * (0.8 + 0.3 * nz.r);
 	} else {
-		n = normalize(n + vec3(nm.x, 0.0, nm.y) * 0.7);
+		n = normalize(n + vec3(nm.x, 0.0, -nm.y) * 0.7);
 	}
 	float pud = g_wet * smoothstep(0.52, 0.70, nz.g) * step(float(k), 14.5) * step(0.9, n.y);
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), pud * 0.9 * step(0.5, n.y)));

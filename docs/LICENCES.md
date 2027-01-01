@@ -10,6 +10,7 @@ Ce fichier est tenu à jour à chaque ressource ajoutée. Le jeu reprend ces men
 | Overture Maps Foundation | ODbL / CDLA Permissive 2.0 | Overture Maps Foundation, overturemaps.org |
 | Microsoft Building Footprints (par Overture) | ODbL | Microsoft |
 | Google Open Buildings 2.5D Temporal | CC BY 4.0 | Google Research, Open Buildings |
+| Images Sentinel-2 (teinte du sol) | Licence Copernicus | Contient des données Copernicus Sentinel modifiées 2026 |
 | Copernicus DEM GLO-30 | Licence Copernicus | © DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni sous COPERNICUS par l'Union européenne et l'ESA ; tous droits réservés |
 
 La base dérivée d'OpenStreetMap (dalles du monde) reste sous ODbL. Les scripts de `tools/` permettent de la reproduire.
@@ -34,6 +35,10 @@ La base dérivée d'OpenStreetMap (dalles du monde) reste sous ODbL. Les scripts
 
 La licence CC0 ne demande aucune mention. Le jeu cite quand même ses sources.
 
+## Photos de matières
+
+[Poly Haven](https://polyhaven.com/license), CC0 : asphalt_02, asphalt_04, brick_pavement_02, concrete_pavement, concrete_floor_worn_001, sparse_grass, gravelly_sand, playground_sand, rocks_ground_02, cobblestone_floor_04, grey_plaster_02, white_plaster_rough_01. Elles ne viennent pas de Dakar. Pose : `tools/textures/photos.py`.
+
 ## Lettres et symboles
 
 | Ressource | Licence |
@@ -44,5 +49,5 @@ La licence CC0 ne demande aucune mention. Le jeu cite quand même ses sources.
 ## Créé pour le jeu
 
 - Ville, façades, textures, enseignes, véhicules, objets : générés par les scripts de `tools/`.
-- Musique et 66 sons : synthèse, par `tools/audio/`. Aucun enregistrement, aucun morceau existant.
-- Icône, image d'accueil, textes, personnages et histoire.
+- Musique et sons : synthèse, par `tools/audio/`. Aucun enregistrement, aucun morceau existant.
+- Icône, image d'accueil, textes et personnages.

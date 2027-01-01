@@ -51,6 +51,7 @@ func _ready() -> void:
 	crowd.roads = roads
 	crowd.traffic = traffic
 	crowd.ground = ground_y
+	crowd.soil = region.h
 	add_child(crowd)
 	lines = Lines.new()
 	lines.world = self
@@ -171,6 +172,7 @@ func _drop_job() -> void:
 
 
 func _switch(r: Roads, lanes: PackedInt64Array, links: PackedInt64Array) -> void:
+	traffic.soil = Callable() if r == _plateau else region.h
 	traffic.rebase(r, _map(_lane_keys, lanes), _map(_link_keys, links))
 	crowd.rebase(r, _map(_link_keys, links))
 	roads = r

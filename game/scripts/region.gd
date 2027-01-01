@@ -723,7 +723,7 @@ func streets(id: Vector2i) -> Array:
 
 
 ## La rue la plus proche d'un point : {pos, dir, d, name, w, cls}. walk : là où l'on peut poser un piéton.
-const COMFORT := [90.0, 50.0, 0.0, 0.0, 10.0, 35.0, 60.0, 130.0, 250.0, 200.0, 120.0, 250.0]
+const COMFORT := [260.0, 160.0, 0.0, 0.0, 10.0, 35.0, 60.0, 130.0, 250.0, 200.0, 120.0, 250.0]
 
 ## main_ : préfère une vraie rue animée, même un peu plus loin.
 func nearest_street(p: Vector3, reach := 300.0, named := false, main_ := false) -> Dictionary:

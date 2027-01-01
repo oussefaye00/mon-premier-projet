@@ -13,8 +13,8 @@ const TALKS := [
 	["Tu sens cette odeur ?", "C'est le thiéboudienne de la gargote d'en face.", "On y va avant qu'il n'en reste plus.", "Marche plus vite, alors."],
 	["Il paraît que la petite photographie tous les vieux immeubles.", "L'étudiante ? Elle fait bien.", "Quand ils seront tombés, il restera ses photos.", "Et nos histoires."],
 	["Le vent tourne, la brume arrive.", "J'ai du linge dehors.", "Cours, alors !", "Trop tard, il est déjà rouge."],
-	["Tu as des nouvelles d'Ibou, le taximan ?", "Rien depuis trois jours.", "Ce n'est pas son genre.", "Les gens parlent trop vite, si tu veux mon avis."],
-	["Le carnet de la tontine a disparu ?", "C'est ce qu'on raconte.", "Moi, je connais Ibou. Il rendrait dix francs trouvés par terre.", "Alors il faut comprendre ce qui s'est passé."],
+	["Tu prends le TER pour Rufisque ?", "Oui, c'est plus rapide que la route.", "Et le BRT pour Guédiawaye ?", "Pareil. On ne voit plus les embouteillages."],
+	["Tu as vu quelqu'un voler, tout à l'heure ?", "Voler ? Dans le ciel ?", "Je te jure, au-dessus des toits.", "Mets un chapeau, le soleil tape fort."],
 ]
 const VENDOR := {
 	fruits = ["Mangues, bien mûres !", "Goûte d'abord, tu paieras après.", "Approche, je te fais un bon prix."],

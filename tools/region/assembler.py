@@ -11,6 +11,11 @@ B = pickle.load(open(f"{SRC}/villes.pkl", "rb")); LI = pickle.load(open(f"{SRC}/
 # couloirs du TER et du BRT : ni bâtiment, ni arbre, ni ancienne voie ferrée dessus
 WAY = {n: shapely.LineString(l["p"][:, :2]) for n, l in zip(("TER", "BRT"), LI)}; CO = [WAY["TER"].buffer(5.2), WAY["BRT"].buffer(4.6)] + [shapely.Point(*LI[1]["p"][i, :2]).buffer(52).intersection(WAY["BRT"].buffer(8.5)) for i in LI[1]["stop"]]; COR = shapely.union_all(CO); shapely.prepare(COR)
 _hit = shapely.intersects(COR, shapely.polygons([shapely.linearrings(b[0]) for b in B])); print("bâtiments retirés des couloirs :", int(_hit.sum())); B = [b for b, h in zip(B, _hit) if not h]; _w = WAY["TER"].buffer(9); shapely.prepare(_w)
+# auvents de péage et emprises contredites par une rue : la rue l'emporte, sinon les voitures traverseraient les murs
+_P = shapely.polygons([shapely.linearrings(b[0]) for b in B]); _T = shapely.STRtree(_P); _out = set()
+for a, b, k, f, w, ni, l, lv in E:
+    if k <= 8 and up[a] + up[b] <= .6 and lv >= 0: g = shapely.LineString(l); _out |= {int(i) for i in _T.query(g, predicate="intersects") if _P[i].intersection(g).length > 2.5}
+print("bâtiments en travers d'une rue, retirés :", len(_out)); B = [b for i, b in enumerate(B) if i not in _out]
 E = [e for e in E if not (e[2] == 12 and _w.contains(shapely.LineString(e[6]).interpolate(.5, normalized=True)))]
 I = lambda a: np.asarray(a, "i8")
 BLK = 4                                                        # un bloc = 4 x 4 secteurs
@@ -120,6 +125,14 @@ def put(k, x, y, rot, val=0, z=0.0):
     secO.setdefault(s, []).append([xy((x, y), s)[0], k | int((rot % (2 * np.pi)) / (2 * np.pi) * 1023) << 4 | val << 14, int(z * 100)]); nobj[k] += 1
 
 
+RL = [shapely.LineString(q[6]) for q in E]; RT = shapely.STRtree(RL); RW = np.array([q[4] / 2 if q[2] <= 8 and up[q[0]] + up[q[1]] < .6 else -99 for q in E])
+
+
+def clear(h, e, m):
+    """Aucune autre chaussée à moins de m mètres : pas d'étal, de lampadaire ni de voiture garée au milieu d'une rue voisine."""
+    g = shapely.Point(h); return all(i == e or RL[i].distance(g) > RW[i] + m for i in RT.query(g.buffer(14)))
+
+
 inf, ig = load("base_infrastructure")
 for c, g in zip(inf["class"], ig):
     if g.geom_type != "Point": continue
@@ -134,17 +147,17 @@ for e, (a, b, k, f, w, ni, l, lv) in enumerate(E):
         for q in np.arange(st / 2, L, st):
             pt = np.array(sg.interpolate(q).coords)[0]; t = np.array(sg.interpolate(min(q + 1, L)).coords)[0] - np.array(sg.interpolate(max(q - 1, 0)).coords)[0]; t /= np.hypot(*t) + 1e-9
             for sd in ((1,) if f & 1 or k > 2 else (1, -1)):
-                h = pt + np.array([t[1], -t[0]]) * off * sd; put(LAMP, *h, face(t, sd), 0, up[a] + (up[b] - up[a]) * q / L)
+                h = pt + np.array([t[1], -t[0]]) * off * sd; clear(h, e, .2) and put(LAMP, *h, face(t, sd), 0, up[a] + (up[b] - up[a]) * q / L)
     if el or k > 7 or k == 0: continue
     if td > .12:
         rate = (1 / 75 if k <= 5 else 1 / 300) * (L - 10)          # étals et tabliers : davantage sur les rues passantes
         for _ in range(rg.poisson(max(rate, 0))):
             q = rg.uniform(5, L - 5); pt = np.array(sg.interpolate(q).coords)[0]; t = np.array(sg.interpolate(min(q + 1, L)).coords)[0] - pt; t /= np.hypot(*t) + 1e-9; sd = rg.choice([1, -1]); h = pt + np.array([t[1], -t[0]]) * (w / 2 + 2.3) * sd
-            if not occ[pix(*h)]: put(STALL, *h, face(t, sd), int(rg.integers(0, 7)))
+            if not occ[pix(*h)] and clear(h, e, 1.5): put(STALL, *h, face(t, sd), int(rg.integers(0, 7)))
         if k in (5, 6, 7, 4) and L > 24:
             for _ in range(rg.poisson((L - 20) / (46 if f & 4 else 62))):
                 q = rg.uniform(10, L - 10); pt = np.array(sg.interpolate(q).coords)[0]; t = np.array(sg.interpolate(min(q + 1, L)).coords)[0] - pt; t /= np.hypot(*t) + 1e-9; sd = rg.choice([1, -1]); h = pt + np.array([t[1], -t[0]]) * (w / 2 + .4) * sd
-                if not occ[pix(*h)]: put(CAR, *h, np.arctan2(t[0], -t[1]) + (np.pi if sd < 0 else 0), int(rg.choice(6, p=[.24, .26, .16, .08, .18, .08])) | int(rg.integers(0, 12)) << 3)
+                if not occ[pix(*h)] and clear(h, e, .9): put(CAR, *h, np.arctan2(t[0], -t[1]) + (np.pi if sd < 0 else 0), int(rg.choice(6, p=[.24, .26, .16, .08, .18, .08])) | int(rg.integers(0, 12)) << 3)
 for l, kl in ((LI[0], CATEN),):
     q = l["p"]; stn = np.array(l["stop"])
     for i in range(20, len(q) - 20, 6):

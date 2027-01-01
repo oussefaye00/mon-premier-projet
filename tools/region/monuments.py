@@ -111,7 +111,7 @@ def omar():
 
 def pathe():
     """Cinéma multiplexe de Dakar : grandes boîtes de salles, hall vitré, auvent. Façade interprétée, sans logo."""
-    c = (-4801, 4277); rot, w, d = 0.17, 38, 42; k, D = K(), Mesh(); N = (58, 58, 64); Y = (240, 184, 30)
+    c = (-4801, 4277); rot, w, d = 0.17 + np.pi / 2, 38, 42; k, D = K(), Mesh(); N = (58, 58, 64); Y = (240, 184, 30)
     k.wall((-w / 2, d / 2), (w / 2, d / 2), 0, 11, "glass_a", (12, 3), (226, 230, 236)); k.solid((0, 15, -1), (w + 2, 8.5, d + 1), N, "xXzZYy"); k.solid((0, 5.5, -2), (w - .2, 11, d - 4), N, "xXz")
     for i in range(20): h = 8.3 + 2.4 * np.sin(i * .55); k.solid(((i - 9.5) * 2.0, 15 + (h - 8.3) / 2, d / 2 + .1), (.55, h, 1.1), Y if i % 3 else (232, 226, 214))
     k.solid((0, 4.6, d / 2 + 3), (26, .5, 6.5), Y, "xXzZYy")
@@ -119,7 +119,7 @@ def pathe():
     for i in range(6): k.wall((-15 + i * 6 + .6, d / 2 + .12), (-15 + i * 6 + 4.6 - .6, d / 2 + .12), 5.6, 10.2, "g_poster", (1, 1), (255, 255, 255))
     k.solid((0, .1, d / 2 + 5), (40, .3, 11), (190, 184, 172), "xXZY")
     for x in (-9, 9): k.solid((x, 20.5, -8), (6, 2.6, 5), (170, 172, 176))
-    put("pathe", k, D, c, rot, r=16, texts=[("CINÉMA PATHÉ DAKAR", 0, 5.35, d / 2 + 6.4, 1.5, "fff3c4"), ("PATHÉ", 0, 17.4, d / 2 + .95, 3.4, "ffffff")], erase=[(-4801, 4277, 24), (-4782, 4316, 10)])
+    put("pathe", k, D, c, rot, r=16, texts=[("CINÉMA PATHÉ DAKAR", 0, 5.35, d / 2 + 6.4, 1.5, "fff3c4"), ("PATHÉ", 0, 17.4, d / 2 + .95, 3.4, "ffffff")], erase=[(-4801, 4277, 24), (-4782, 4316, 10), (-4776, 4300, 12)])
 
 
 def theatre():

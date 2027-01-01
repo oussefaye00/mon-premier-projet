@@ -67,6 +67,7 @@ var _all: Array = []
 var obstacles: Array = []          # [position, rayon, vitesse] : joueur à pied, véhicule du joueur
 var rng := RandomNumberGenerator.new()
 var paused := false
+var soil := Callable()               # hauteur du terrain, hors du Plateau seulement
 var fits: Callable                 # (position, direction, demi-largeur) -> la chaussée est-elle libre ?
 var _sib := {}
 var _occ := {}
@@ -869,12 +870,22 @@ func _place(c: Car) -> void:
 		var u := (f - b).normalized()
 		f += Vector3(-t.z, 0, t.x) * c.shift
 		b += Vector3(-u.z, 0, u.x) * c.shift_b
+	var roll := 0.0
+	if soil.is_valid():                      # hors du Plateau, la chaussée suit le terrain, en long comme en travers
+		f.y = maxf(f.y, soil.call(f.x, f.z) + 0.055)
+		b.y = maxf(b.y, soil.call(b.x, b.z) + 0.055)
+		var m := (f + b) * 0.5
+		var o := Vector3(b.z - f.z, 0, f.x - b.x).normalized() * 0.8
+		var g: float = soil.call(m.x, m.z)
+		if m.y - g < 0.4:
+			roll = clampf((soil.call(m.x + o.x, m.z + o.z) - soil.call(m.x - o.x, m.z - o.z)) / 1.6, -0.35, 0.35)
 	var d := f - b
 	if d.length_squared() < 0.01:
 		d = roads.dir(c.lane, c.s)
 	d = d.normalized()
-	var right := d.cross(Vector3.UP).normalized()
-	var up := right.cross(d)
+	var right := (d.cross(Vector3.UP).normalized() + Vector3(0, roll, 0)).normalized()
+	var up := right.cross(d).normalized()
+	right = d.cross(up)
 	var ahead := roads.dir(c.lane, c.s)
 	c.steer = clampf(atan2(-ahead.dot(right), ahead.dot(d)), -0.6, 0.6)
 	if c.model == 9:                         # une moto s'incline dans le virage

@@ -154,15 +154,32 @@ Mesures faites sur la version du 1er janvier 2027, sans carte graphique, donc **
 | Icône | `tools/icone/icone.py` |
 | Versions Android et navigateur | `tools/livraison/exporter.sh android web` |
 
-Les essais se lancent depuis `game/`. Un joueur automatique marche, conduit, répond aux dialogues et appuie sur les boutons comme un vrai joueur, dans un dossier de sauvegarde séparé du tien.
+Les essais se lancent depuis `game/`, avec un joueur automatique et un dossier de sauvegarde séparé.
 
 | Essai | Ce qu'il vérifie |
 |---|---|
-| `tests/chapitre.gd` | Le chapitre entier, du train du matin au retour chez Tata Coumba |
-| `tests/activites.gd` | Café, taxi, photos, dette, location, commerces, repos, événements, portes, halle |
-| `tests/boutons.gd` | Chaque bouton de chaque page, et toutes les commandes tactiles |
-| `tests/circulation.gd` | Plusieurs minutes de circulation : blocages, chevauchements, piétons coincés |
-| `tests/voies.gd` | Aucun mur, poteau ou étal sur les 2 369 files ouvertes à la circulation ; 262 frôlent encore une bordure de trottoir |
-| `tests/sons.gd` | Chaque son demandé existe et part au bon moment |
+| `tests/tournee.gd -- part parts` | Les 234 lieux de la carte : on arrive debout, sur le sol, dégagé |
+| `tests/banlieue.gd -- 0 à 3` | Médina, Guédiawaye, Pikine, Rufisque : passants, voitures, marche, course, vol, conduite |
+| `tests/boutons.gd` | Chaque bouton de chaque page a un effet |
+| `tests/circulation.gd`, `tests/voies.gd` | Circulation et voies dégagées du Plateau |
+| `tests/sons.gd` | Chaque son demandé existe |
 
-Exemple : `godot --headless --fixed-fps 60 -s res://tests/activites.gd -- cafe bavard`
+Exemple : `godot --headless --path . --fixed-fps 60 -s res://tests/banlieue.gd -- 2`
+
+## 4.11 La région entière (version 0.2)
+
+La région mesure 50 × 36 km, découpée en secteurs de 256 m dans un seul fichier, `game/assets/data/dakar.bin` (37 Mo). Le jeu ne lit que les secteurs voisins du joueur.
+
+| Contenu | Nombre |
+|---|--:|
+| Bâtiments | environ 533 000 |
+| Rues et chemins | 151 126 |
+| Arbres | 333 765 |
+
+- **Proche** : murs avec fenêtres et portes, trottoirs, voitures, passants. **Loin** : volumes simplifiés, pour voir la ville jusqu'à l'horizon en vol.
+- **Hauteurs** : connues pour 60 % des bâtiments, estimées pour les autres.
+- **Contradictions** : 292 bâtiments posés en travers d'une rue dans les données ont été retirés, la rue l'emporte.
+- **Routes de circulation** : un réseau de 520 m est construit autour du joueur et suit ses déplacements.
+- **Fabrication** : `tools/region/`, dans l'ordre `routes.py`, `lignes.py`, `objets.py`, `monuments.py`, `villes.py`, `assembler.py`, puis `game/tools/bake_tiles.gd`.
+
+Les sections 4.8 et 4.9 décrivent la version 0.1, limitée au Plateau.

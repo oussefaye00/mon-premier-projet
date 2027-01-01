@@ -41,7 +41,7 @@ func _go() -> void:
 			last = q[0]
 			while w.city.settle(p, 60000) < 1.0:
 				pass
-			w.fleet.set_parked(w.city)
+			w.fleet.set_parked(w.city, w.region)
 			await physics_frame
 			await physics_frame
 		n += 1

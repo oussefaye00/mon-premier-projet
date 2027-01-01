@@ -315,8 +315,11 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 		rig.cut()
 	elif view.is_finite():                                         # un point de vue choisi, face au monument
 		await drop_at(Vector3(view.x, world.region.h(view.x, view.z), view.z), atan2(p.x - view.x, p.z - view.z))
+		rig.pitch = clampf(atan2(world.region.h(p.x, p.z) + 16.0 - at().y, view.distance_to(p)), -0.12, 0.32)      # lever les yeux vers ce qui domine
 	else:
 		var s := world.region.nearest_street(p, 700.0, false, true)
+		if s.is_empty():
+			s = world.region.nearest_street(p, 2500.0, false, true)      # le centre d'une commune côtière peut tomber en mer
 		if s.is_empty():
 			await drop_at(p, 0.0)
 		else:
@@ -328,7 +331,7 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 	mode = PLAY
 	_busy = false
 	if nm != "":
-		hud.announce(nm, where(at()), Ui.YELLOW, 3.5)
+		hud.announce(nm, where(at()) if where(at()) != nm else world.region.nearest_street(at(), 200.0, true).get("name", "Région de Dakar"), Ui.YELLOW, 3.5)
 	save()
 	await fade_in(0.5)
 

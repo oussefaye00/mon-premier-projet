@@ -64,6 +64,7 @@ var data: CrowdData
 var peds: Array[Ped] = []
 var places: Array[Place] = []
 var target := 48
+var soil := Callable()               # hauteur du terrain : loin du Plateau, un trottoir droit peut passer sous une bosse
 var focus := Vector3.ZERO
 var eye := Transform3D.IDENTITY
 var hour := 9.0
@@ -608,6 +609,8 @@ func step(dt: float) -> void:
 			var h: float = ground.call(d.pos)
 			if not is_nan(h) and absf(h - d.pos.y) < 0.8:
 				d.y = h
+		if _local and soil.is_valid():
+			d.y = maxf(d.y, soil.call(d.pos.x, d.pos.z) + 0.03)
 		d.pos.y = lerpf(d.pos.y, d.y, 1.0 - exp(-dt * 12.0))
 		if d.stride > 0.0:
 			d.phase = fposmod(d.phase + d.v * dt / d.stride, 1.0)

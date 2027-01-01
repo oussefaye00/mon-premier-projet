@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dakar Life</title>
-<meta name="claude:search" content="Dakar Life, un jeu 3D en monde ouvert jouable dans le navigateur, sur ordinateur et sur téléphone. On marche, on conduit un taxi et on suit une enquête de quartier dans le Plateau de Dakar, reconstruit d'après un plan réel des rues et des bâtiments. Page d'accueil illustrée, bleu nuit et jaune, avec le chargement puis le bouton Jouer. Autres noms : RPG urbain, jeu de taxi, simulation de ville africaine.">
+<meta name="claude:search" content="Dakar Life, un jeu 3D en monde ouvert jouable dans le navigateur, sur ordinateur et sur téléphone. On visite librement toute la région de Dakar, du Plateau à Rufisque, d'après un plan réel des rues et des bâtiments : à pied, en volant, en voiture, en BRT ou en TER. Aucune mission. Page d'accueil illustrée, bleu nuit et jaune, avec le chargement puis le bouton Jouer. Autres noms : visite de Dakar en 3D, carte de Dakar, simulation de ville africaine.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0a172b">
 <link rel="icon" href="icone.png">
@@ -58,14 +58,14 @@ footer{font-size:13px;line-height:1.45;color:#b3c3da}
 <canvas id="jeu" tabindex="0" aria-label="Dakar Life, fenêtre du jeu"></canvas>
 <main id="accueil">
  <h1 aria-label="Dakar Life"><span class="d">D</span><span class="d">A</span><span class="d">K</span><span class="d">A</span><span class="d">R</span> <span>L</span><span>I</span><span>F</span><span>E</span><i class="frise"></i></h1>
- <p class="chapitre">Le carnet · Chapitre 1 : le Plateau</p>
- <p>Tu arrives à Dakar par le premier train. Ton oncle Ibou, taximan, ne répond plus depuis trois jours.</p>
+ <p class="chapitre">Monde ouvert · tout Dakar et sa banlieue</p>
+ <p>Du Plateau à Guédiawaye, Pikine et Rufisque : marche, vole, conduis, prends le BRT ou le TER. Pas de mission, tu vas où tu veux.</p>
  <button id="charger">Charger le jeu<small id="poids">Le Wi-Fi est conseillé</small></button>
  <div id="barre" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="mot"><div><i id="niveau"></i></div><span id="mot">Préparation…</span></div>
  <button id="jouer" hidden>Jouer</button>
- <p class="touches clavier"><kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches pour marcher et conduire, la souris pour regarder, <kbd>E</kbd> pour agir, <kbd>F</kbd> pour monter en voiture, <kbd>Échap</kbd> pour la pause.</p>
+ <p class="touches clavier"><kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches pour marcher et conduire, la souris pour regarder, <kbd>V</kbd> pour voler, <kbd>M</kbd> pour la carte, <kbd>Tab</kbd> pour les outils, <kbd>F</kbd> pour monter en voiture, <kbd>E</kbd> pour agir.</p>
  <p class="touches tactile">Pouce gauche pour marcher, pouce droit pour regarder. Le jeu se joue le téléphone en largeur.</p>
- <footer>Prototype 0.1, titre de travail : seul le Plateau est construit. Rues et bâtiments d'après © les contributeurs d'OpenStreetMap et Overture Maps Foundation ; toutes les sources sont dans « Crédits et sources ».</footer>
+ <footer>Version 0.2, titre de travail. Rues et bâtiments d'après © les contributeurs d'OpenStreetMap et Overture Maps Foundation ; façades interprétées ; toutes les sources sont dans « Crédits et sources ».</footer>
 </main>
 <div id="tourne"><svg viewBox="0 0 24 24" fill="none" stroke="#f7b91c" stroke-width="1.6"><rect x="6.5" y="2" width="11" height="20" rx="2.2"/><path d="M10.5 19.2h3"/></svg>Tourne ton téléphone en largeur.<br>Si l'image ne tourne pas, active la rotation automatique.</div>
 <script src="index.js"></script>

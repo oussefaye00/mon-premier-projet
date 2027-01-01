@@ -51,7 +51,7 @@ void fragment() {
 		vec3 fine = tx(texture(tex_a, vec3(v_w.zx * 1.07, 6.0)).rgb) / vec3(0.607, 0.440, 0.240);      // gravillons, à portée de pas
 		col *= mix(1.0, 0.45 + 0.55 * dot(fine, vec3(0.333)), (1.0 - smoothstep(4.0, 26.0, dist)) * (1.0 - g));
 		vec2 nm = (texture(tex_b, vec3(v_w.xz * 0.25, g > 0.5 ? 5.0 : 9.0)).xy * 2.0 - 1.0) * det;
-		n = normalize(n + vec3(nm.x, 0.0, nm.y) * 0.8);
+		n = normalize(n + vec3(nm.x, 0.0, -nm.y) * 0.8);
 	}
 	// vue d'avion : trame réelle de toits et de ruelles là où la ville est dense
 	float roofs = texture(toits, v_w.xz / 1024.0).r;

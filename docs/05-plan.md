@@ -1,5 +1,7 @@
 # 5. Plan de développement
 
+> Document de la version 0.1. Depuis la version 0.2, le jeu est un monde ouvert sans histoire ni missions.
+
 Règle du projet : **on ne passe à l'étape suivante que si les critères de l'étape sont remplis**, captures d'écran et mesures à l'appui.
 
 | Phase | Contenu | Terminé quand | Où on en est |

@@ -9,9 +9,9 @@ varying vec3 v_w;
 
 // Lumière ajoutée aux personnages. Le jour, le sol renvoie un peu de clarté. La nuit, la peau prend la lueur des rues : sans elle, les visages s'effacent.
 vec3 glow(vec3 col, float lamp, float face_on) {
-	float skin = 1.0 - step(0.5, v_m.x);
-	vec3 dark = vec3(0.30, 0.27, 0.29) * skin * mix(0.45, 1.1, face_on);
-	return col * (LAMP * lamp * g_night * mix(1.15, 2.4, skin) + mix(vec3(0.075, 0.07, 0.062), dark, g_night));
+	float is_skin = 1.0 - step(0.5, v_m.x);
+	vec3 dark = vec3(0.30, 0.27, 0.29) * is_skin * mix(0.45, 1.1, face_on);
+	return col * (LAMP * lamp * g_night * mix(1.15, 2.4, is_skin) + mix(vec3(0.075, 0.07, 0.062), dark, g_night));
 }
 
 void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
