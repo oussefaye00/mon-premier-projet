@@ -8,7 +8,7 @@
 
 | Élément | État constaté |
 |---|---|
-| Moteur | **Godot 4.8**, environ 9 800 lignes de scripts. **Aucun fichier Unity**, C#, FBX, GLB ou Blender |
+| Moteur | **Godot 4.8**, environ 11 200 lignes de scripts. **Aucun fichier Unity**, C#, FBX, GLB ou Blender |
 | Carte | `game/assets/data/dakar.bin`, 37 Mo, format propre au projet (`DKR1`) |
 | Étendue | 50 × 36 km, 10 393 secteurs non vides de 256 m |
 | Contenu | 532 875 bâtiments, 151 126 tronçons de rues, 333 617 arbres, relief à 16 m |
