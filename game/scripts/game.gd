@@ -396,7 +396,7 @@ func enter() -> void:
 	_busy = false
 	await fade_in(1.0)
 	if first:
-		hud.tip("Bienvenue à Dakar ! Touche la carte pour aller où tu veux. Le bouton ⇈ te fait voler." if controls.touch else "Bienvenue à Dakar ! %s : voler. %s : carte et téléportation. %s : véhicules, heure, tenues." % [controls.key("fly"), controls.key("map"), controls.key("book")], "explore", 12.0)
+		hud.tip("Bienvenue à Dakar ! Touche la carte pour aller où tu veux. Le bouton vert te fait voler." if controls.touch else "Bienvenue à Dakar ! %s : voler. %s : carte et téléportation. %s : véhicules, heure, tenues." % [controls.key("fly"), controls.key("map"), controls.key("book")], "explore", 12.0)
 	save()
 
 
