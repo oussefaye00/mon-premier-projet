@@ -118,9 +118,9 @@ Mesures faites sur la version du 1er janvier 2027, sans carte graphique, donc **
 
 | Mesure | Budget | Économie | Équilibré |
 |---|--:|--:|--:|
-| Appels de dessin, à pied dans cinq lieux | 250 | 165 à 178 | 218 à 247 |
-| Triangles, à pied dans cinq lieux | 250 000 | 176 000 à 231 000 | 269 000 à 437 000 |
-| Mémoire du jeu (hors textures et maillages) | | 187 Mo | 187 Mo |
+| Appels de dessin, à pied dans six lieux | 250 | 165 à 180 | 217 à 248 |
+| Triangles, à pied dans six lieux | 250 000 | 177 000 à 226 000 | 264 000 à 418 000 |
+| Mémoire du jeu (hors textures et maillages) | | 190 Mo | 191 Mo |
 | Textures et maillages | | 167 Mo | 174 Mo |
 
 - **À surveiller** : au niveau Équilibré, le budget de triangles est dépassé presque partout. Le niveau Économie le respecte. Les téléphones à huit cœurs démarrent en Équilibré et descendent seuls si l'image ralentit. C'est le premier point à vérifier sur un vrai appareil.
