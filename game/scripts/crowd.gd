@@ -405,14 +405,14 @@ func _spawn(near: float, far: float, hidden: bool) -> bool:
 	var L := roads.links_near(focus, far)
 	if L.is_empty():
 		return false
-	for t in 14:
+	for t in 30:                             # un long trottoir reçoit plus de monde qu'un petit raccord de coin
 		var l := L[rng.randi() % L.size()]
-		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 2.0 or roads.blocked(l):
+		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 2.0 or rng.randf() * 22.0 > roads.ped_len[l] or roads.blocked(l):
 			continue
 		var s := rng.randf() * roads.ped_len[l]
 		var p := roads.ped_at(l, s)
 		var g := p.distance_to(focus)
-		if g < near or g > far or (hidden and g < 60.0 and _seen(p)):
+		if g < near or g > far or (hidden and g < 60.0 and _seen(p)) or _packed(p):
 			continue
 		var d := Ped.new()
 		_look(d, rng)
@@ -430,6 +430,17 @@ func _spawn(near: float, far: float, hidden: bool) -> bool:
 		d.phase = rng.randf()
 		peds.append(d)
 		return true
+	return false
+
+
+## Déjà deux passants tout près ? Personne de plus n'apparaît ici.
+func _packed(p: Vector3) -> bool:
+	var n := 0
+	for d in peds:
+		if not d.dead and d.place == null and d.pos.distance_squared_to(p) < 36.0:
+			n += 1
+			if n > 1:
+				return true
 	return false
 
 

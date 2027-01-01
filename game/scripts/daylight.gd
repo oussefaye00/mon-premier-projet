@@ -111,12 +111,18 @@ func _process(dt: float) -> void:
 		if _weather_t <= 0.0:
 			change_weather()
 	drift += dt * 0.0011
-	rain = move_toward(rain, rain_target, dt * 0.05)
-	cloud = move_toward(cloud, cloud_target, dt * 0.02)
+	# le ciel se charge avant l'averse ; à l'éclaircie, la pluie cesse avant que les nuages s'ouvrent
+	rain = move_toward(rain, rain_target if rain_target < rain or cloud > 0.70 else rain, dt * 0.05)
+	cloud = move_toward(cloud, cloud_target if cloud_target > cloud or rain < 0.15 else cloud, dt * 0.02)
 	haze = move_toward(haze, haze_target, dt * 0.01)
 	_since += dt                                     # le ciel suit l'heure du jeu, pas l'horloge du téléphone
 	if _since > 1.2 or speed > 3.0:
 		apply()
+
+
+## Garde le temps qu'il fait pendant ce nombre de secondes.
+func keep_weather(s: float) -> void:
+	_weather_t = s
 
 
 func change_weather() -> void:
@@ -173,7 +179,8 @@ func apply(_force := false) -> void:
 	env.fog_light_energy = 1.0
 	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.12, 0.7, night + dusk * 0.25))
 	RenderingServer.global_shader_parameter_set("g_wet", smoothstep(0.05, 0.6, rain))
-	RenderingServer.global_shader_parameter_set("g_wind", 1.0 + rain * 1.6)
+	var gust := smoothstep(0.45, 0.75, cloud) * 0.5 if rain_target > 0.0 else 0.0      # le vent se lève avant l'averse
+	RenderingServer.global_shader_parameter_set("g_wind", 1.0 + maxf(rain, gust) * 1.6)
 	_ambient(storm)
 	if _gl:
 		env.glow_hdr_threshold = lerpf(1.15, 0.86, night)      # ici l'image est bornée à 1 : la nuit, le halo part de plus bas

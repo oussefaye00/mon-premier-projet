@@ -147,11 +147,13 @@ def mairie(s, M, D, L, C):
     k.solid((0, h2 + .2, -d / 2), (w - .4, .3, d - .4), STONE, "Y")
     pw = 13.0; k.solid((0, h1 - .1, 2.0), (pw, .5, 4.2), WHITE, "xXzZyY"); k.plate(cut(sbox(-pw / 2, 0, pw / 2, h1 - .3), [arch(x, 2.7, 2.6) for x in (-4.2, 0, 4.2)]), 4.0, .7, WHITE, True)
     for x in (-5.8, -2.1, 2.1, 5.8): k.column(x, 3.4, h1 + .1, h2 - .1, .42)
-    k.solid((0, h2 + .35, 2.0), (pw + .8, .9, 4.6), WHITE, "xXzZyY"); T = Polygon([(-pw / 2 - .4, h2 + .8), (pw / 2 + .4, h2 + .8), (0, h2 + 3.9)]); k.plate(T, 4.0, 4.2, WHITE); k.plate(T.difference(T.buffer(-.42)), 4.3, .3, WHITE); k.spin([(.95, 0), (.95, .12), (.8, .16), (0, .16)], (240, 236, 220), 20, (0, 0, 0)) if False else None
-    c = Mesh(); c.tube((0, h2 + 2.0, 4.0), (0, h2 + 2.0, 4.14), .82, .82, (246, 240, 222), sides=18); c.box((0, h2 + 2.25, 4.17), (.07, .55, .02), (30, 30, 34)); c.box((.18, h2 + 2.0, 4.17), (.42, .07, .02), (30, 30, 34)); k.merge(plaster(c))
+    k.solid((0, h2 + .35, 2.0), (pw + .8, .9, 4.6), WHITE, "xXzZyY"); T = Polygon([(-pw / 2 - .4, h2 + .8), (pw / 2 + .4, h2 + .8), (0, h2 + 3.9)]); k.plate(T, 4.0, 4.2, WHITE); k.plate(T.difference(T.buffer(-.42)), 4.3, .3, WHITE)
+    y, e = h2 + 2.22, .85; c = Mesh(); c.tube((0, y, 4.0), (0, y, 4.10), e, e, (70, 62, 54), sides=20); c.tube((0, y, 4.0), (0, y, 4.13), .87 * e, .87 * e, (255, 253, 246), sides=20); k.merge(plaster(c))      # horloge : cercle de bronze, cadran clair
+    clock = Mesh(); clock.tube((0, y, 4.1), (0, y, 4.15), .87 * e, .87 * e, (246, 243, 232), sides=20); ray = lambda a, r0, r1, t: clock.tube((e * r0 * np.sin(a), y + e * r0 * np.cos(a), 4.17), (e * r1 * np.sin(a), y + e * r1 * np.cos(a), 4.17), t, t * .8, (34, 32, 36), sides=4, caps=False)
+    [ray(q * np.pi / 6, .60 if q % 3 == 0 else .68, .78, .035 if q % 3 == 0 else .022) for q in range(12)]; ray(-np.radians(55), -.08, .42, .05); ray(np.radians(60), -.1, .64, .034)
     for x in (-pw / 2 + .5, pw / 2 - .5): k.solid((x, h1 + .75, 4.0), (.3, 1.0, .3), WHITE)
-    k.solid((0, h1 + .7, 4.05), (pw, .9, .16), WHITE); steps(k, pw + 1, 3.4, 5, .9, 4.0)
-    p = place(s, k, o, rot, M, L, C, solids=[((0, 6, -d / 2), (w, 13, d)), ((-6.1, 3, 3.6), (.9, 6, .9)), ((6.1, 3, 3.6), (.9, 6, .9)), ((-2.1, 3, 3.6), (.8, 6, .8)), ((2.1, 3, 3.6), (.8, 6, .8))]); flag(D, (0, h2 + 1.2, -2), 9.5, rot, p); sign(D, "t_mairie", 0, h2 + .42, 4.33, 8.6, .62, rot, p)
+    k.solid((0, h1 + .6, 4.05), (pw, 1.1, .16), WHITE); steps(k, pw + 1, 3.4, 5, .9, 4.0)
+    p = place(s, k, o, rot, M, L, C, solids=[((0, 6, -d / 2), (w, 13, d)), ((-6.1, 3, 3.6), (.9, 6, .9)), ((6.1, 3, 3.6), (.9, 6, .9)), ((-2.1, 3, 3.6), (.8, 6, .8)), ((2.1, 3, 3.6), (.8, 6, .8))]); D.merge(clock, rot, p); flag(D, (0, h2 + 1.2, -2), 9.5, rot, p); sign(D, "t_mairie", 0, h2 + .42, 4.33, 8.6, .62, rot, p)
 
 
 def flag(D, at, h, rot, pos):

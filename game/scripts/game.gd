@@ -320,6 +320,7 @@ func new_game(first: String) -> void:
 	world.light.hour = 7.55
 	world.light.day = 1
 	world.light.rain = 0.0; world.light.rain_target = 0.0; world.light.cloud = 0.3; world.light.cloud_target = 0.3; world.light.haze = 0.3; world.light.haze_target = 0.3
+	world.light.keep_weather(420.0)                  # le premier matin est beau : le temps tourne plus tard
 	menus.close_all()
 	hero.dress("jean")
 	await drop_at(START, START_YAW)
@@ -350,6 +351,7 @@ func resume() -> bool:
 	l.cloud = s.weather[0]; l.cloud_target = l.cloud
 	l.haze = s.weather[1]; l.haze_target = l.haze
 	l.rain = s.weather[2]; l.rain_target = l.rain
+	l.keep_weather(150.0)
 	menus.close_all()
 	hero.dress(s.outfit)
 	await drop_at(s.pos, s.yaw)
