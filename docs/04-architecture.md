@@ -100,6 +100,12 @@ Copernicus      ─┘    sol, trottoirs, bâtiments,    compacts    proches, d�
 
 **Les passants et les voitures** lisent le même graphe de rues. Une file de circulation connaît sa vitesse, ses croisements, ses priorités et ses arrêts. Un passant suit les trottoirs, traverse aux passages, s'arrête, discute, salue et s'écarte. Ils naissent hors du regard, répartis selon la longueur des trottoirs, jamais en paquet.
 
+**Les ronds-points ont leurs propres règles.** Les deux ronds-points du Plateau sont repérés dans le réseau. Qui tourne a la priorité, qui arrive attend une place, et personne ne s'engage sans sortie libre. Un véhicule rend son droit de passage dès que son arrière a quitté le croisement.
+
+**Les voitures garées sont solides**, pour le joueur, pour son véhicule et pour la caméra. Celles qui auraient mordu sur une voie, un trottoir ou un virage ont été retirées (`game/tools/ungarer.gd`). Là où une emprise des données ouvertes déborde sur la rue, la voie s'écarte du mur de quelques décimètres (`game/tools/ecarter.gd`).
+
+**La nuit reste lisible.** La clarté baisse régulièrement du coucher du soleil à la nuit. Les lampadaires s'allument au crépuscule, la ville éclaire les nuages, et chaque véhicule pose ses phares sur la chaussée. Ce sont des lumières peintes, pas des lampes calculées une par une : elles coûtent très peu au téléphone.
+
 **Les pieds ne glissent pas.** L'animation avance selon la distance réellement parcourue : 0,9 cm de glissement au maximum, mesuré sur le héros et les passants.
 
 **La météo a un ordre.** Les nuages montent, le vent se lève, puis la pluie tombe ; les flaques restent après l'averse. Le premier matin d'une partie est toujours beau.
@@ -118,6 +124,19 @@ Mesures faites sur la version du 1er janvier 2027, sans carte graphique, donc **
 | Textures et maillages | | 167 Mo | 174 Mo |
 
 - **À surveiller** : au niveau Équilibré, le budget de triangles est dépassé presque partout. Le niveau Économie le respecte. Les téléphones à huit cœurs démarrent en Équilibré et descendent seuls si l'image ralentit. C'est le premier point à vérifier sur un vrai appareil.
+- **Circulation**, huit minutes par lieu avec 28 véhicules et 48 passants :
+
+| Lieu | Vitesse moyenne | Plus long arrêt |
+|---|--:|--:|
+| Rue Colbert, le long de la Place de l'Indépendance | 21,9 km/h | 15 s |
+| Rue Aristide Le Dantec, près de Kermel | 20,3 km/h | 18 s |
+| Rue El Hadji Amadou Assane Ndoye | 17,7 km/h | 16 s |
+| Allée Léon Delmas, au nord de la Place | 17,5 km/h | 38 s |
+| Avenue du Président Lamine Gueye | 17,3 km/h | 68 s |
+| Place des Tirailleurs, rond-point de la gare | 10,8 km/h | 58 s |
+| Place Washington (douze minutes) | 8,8 à 12,3 km/h | 72 à 90 s |
+
+  Il n'y a plus de blocage définitif. La Place Washington reste **trop chargée** : deux files y attendent plus d'une minute. C'est le prochain réglage de circulation.
 - **Application Android** : 136 Mo, signature vérifiée, aucune autre permission que le vibreur.
 - **Version navigateur** : 120 Mo au total, dont 83 Mo avant de jouer.
 
@@ -143,7 +162,7 @@ Les essais se lancent depuis `game/`. Un joueur automatique marche, conduit, ré
 | `tests/activites.gd` | Café, taxi, photos, dette, location, commerces, repos, événements, portes, halle |
 | `tests/boutons.gd` | Chaque bouton de chaque page, et toutes les commandes tactiles |
 | `tests/circulation.gd` | Plusieurs minutes de circulation : blocages, chevauchements, piétons coincés |
-| `tests/voies.gd` | Aucun obstacle sur les 2 901 files |
+| `tests/voies.gd` | Aucun mur, poteau ou étal sur les 2 369 files ouvertes à la circulation ; 262 frôlent encore une bordure de trottoir |
 | `tests/sons.gd` | Chaque son demandé existe et part au bon moment |
 
 Exemple : `godot --headless --fixed-fps 60 -s res://tests/activites.gd -- cafe bavard`

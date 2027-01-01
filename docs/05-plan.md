@@ -2,18 +2,18 @@
 
 Règle du projet : **on ne passe à l'étape suivante que si les critères de l'étape sont remplis**, captures d'écran et mesures à l'appui.
 
-| Phase | Contenu | Terminé quand |
-|---|---|---|
-| **1. Recherche** | Marché, techniques, données de Dakar | Sources vérifiées, limites écrites ✔ |
-| **2. Conception** | Histoire, systèmes, interface | GDD relu par toi |
-| **3. Architecture** | Moteur, formats, budgets | Moteur testé sur Android et navigateur ✔ |
-| **4. Prototype jouable** | Plateau réel, héros, conduite, circulation, passants, 3 missions, sauvegarde | On peut finir les 3 missions sans aide ni erreur |
-| **5. Première zone complète** | Plateau entier : façades fidèles d'après photos, intérieurs, marchés vivants | Un Dakarois reconnaît la Place, Kermel et Sandaga sans légende |
-| **6. Personnages** | Plus de tenues, visages, gestes, postures | Aucun clone visible dans un groupe de 10 passants |
-| **7. Véhicules et circulation** | Car rapide, minibus, bus, moto conduisibles ; arrêts, embouteillages | 10 minutes de circulation sans blocage |
-| **8. RPG et missions** | Chapitre 1 complet, réputation, métiers | 3 heures de jeu, 10 joueurs testeurs, 8 finissent le chapitre |
-| **9. Extension** | Une zone à la fois (tableau ci-dessous) | Chaque zone passe les critères de la phase 5 |
-| **10. Optimisation et tests** | Téléphones réels, accessibilité, traduction | 30 images/s pendant 20 minutes sur le téléphone de référence, moins de 1 % de plantages |
+| Phase | Contenu | Terminé quand | Où on en est |
+|---|---|---|---|
+| **1. Recherche** | Marché, techniques, données de Dakar | Sources vérifiées, limites écrites | ✔ Fait |
+| **2. Conception** | Histoire, systèmes, interface | GDD relu par toi | Écrit, **à relire par toi** |
+| **3. Architecture** | Moteur, formats, budgets | Moteur testé sur Android et navigateur | Navigateur testé. Application Android fabriquée et signée, **pas encore lancée sur un vrai téléphone** |
+| **4. Prototype jouable** | Plateau réel, héros, conduite, circulation, passants, 3 missions, sauvegarde | On peut finir les 3 missions sans aide ni erreur | Le joueur automatique y arrive. **À confirmer par toi** |
+| **5. Première zone complète** | Plateau entier : façades fidèles d'après photos, intérieurs, marchés vivants | Un Dakarois reconnaît la Place, Kermel et Sandaga sans légende | Commencé : rues et volumes réels, façades encore interprétées |
+| **6. Personnages** | Une héroïne, plus de tenues, visages, gestes, postures | Aucun clone visible dans un groupe de 10 passants | Commencé |
+| **7. Véhicules et circulation** | Car rapide, minibus et bus conduisibles ; arrêts, embouteillages | 10 minutes de circulation sans blocage | Commencé : taxi, moto et petite voiture se conduisent ; Place Washington à fluidifier |
+| **8. RPG et missions** | Chapitre 1 complet, réputation, métiers | 3 heures de jeu, 10 joueurs testeurs, 8 finissent le chapitre | Commencé : 3 missions, 1 mission secondaire, 4 activités |
+| **9. Extension** | Une zone à la fois (tableau ci-dessous) | Chaque zone passe les critères de la phase 5 | À venir |
+| **10. Optimisation et tests** | Téléphones réels, accessibilité, traduction | 30 images/s pendant 20 minutes sur le téléphone de référence, moins de 1 % de plantages | À venir |
 
 ## Ordre des quartiers
 

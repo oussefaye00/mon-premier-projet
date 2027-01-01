@@ -257,7 +257,7 @@ func _fill(p: Place) -> void:
 		p.people.append(d)
 	p.talk = r.randi() % Chatter.TALKS.size()
 	p.line = -1
-	p.timer = r.randf_range(0.5, 4.0)
+	p.timer = r.randf_range(0.5, 12.0 if VENDORS.has(p.kind) else 4.0)
 
 
 ## Réserve des places aux personnages de l'histoire ; l'anonyme déjà installé s'en va.
@@ -772,6 +772,14 @@ func say(d: Ped, text: String, time := 3.2) -> void:
 	bubbles.append([d, text, time])
 
 
+## Personne n'est en train de dire cette phrase.
+func _unsaid(text: String) -> bool:
+	for b: Array in bubbles:
+		if b[1] == text:
+			return false
+	return true
+
+
 func _talk(dt: float) -> void:
 	for p in places:
 		if not p.live or p.people.is_empty():
@@ -783,19 +791,26 @@ func _talk(dt: float) -> void:
 		if VENDORS.has(p.kind):
 			p.timer = rng.randf_range(7.0, 15.0)
 			var d := p.people[0]
-			if d.mode == STAY and d.face == Vector3.INF and g < 14.0:
-				var l: Array = Chatter.VENDOR[VENDORS[p.kind]]
-				say(d, l[rng.randi() % l.size()])
-				_play(d, "sit_talk" if d.rest.begins_with("sit") else "talk")
-				d.timer = 0.0
-				p.timer = 3.4
-			elif d.mode == STAY and d.face == Vector3.INF:
+			if d.mode != STAY or d.face != Vector3.INF:
+				continue
+			var free := Chatter.VENDOR[VENDORS[p.kind]].filter(_unsaid) as Array
+			if p.line > 0 or g > 14.0 or free.is_empty():      # sa phrase est finie : il reprend sa pose et se tait un moment
+				p.line = 0
 				_play(d, d.rest)
+				continue
+			p.line = 1
+			say(d, free[rng.randi() % free.size()])
+			_play(d, "sit_talk" if d.rest.begins_with("sit") else "talk")
+			d.timer = 0.0
+			p.timer = 3.4
 			continue
 		if p.people.size() < 2:
 			p.timer = 6.0
 			continue
 		var t: Array = Chatter.TALKS[p.talk]
+		if p.line < 0 and g < 12.0 and not _unsaid(t[0]):      # deux groupes voisins n'ont pas la même conversation
+			p.talk = (p.talk + 1) % Chatter.TALKS.size()
+			t = Chatter.TALKS[p.talk]
 		p.line += 1
 		if p.line >= t.size():
 			p.line = -1
@@ -926,6 +941,8 @@ func draw() -> void:
 		var e := d.pos - o
 		var g := e.length()
 		if g > far_d or (g > 5.0 and e.dot(fw) < g * 0.12):
+			continue
+		if g < 2.2 and e.x * e.x + e.z * e.z < 0.72 and e.y < 0.2 and e.y > -2.0 * d.size:      # il frôle la caméra : son visage remplirait l'écran
 			continue
 		var l := 0 if g < near_d else (1 if g < mid_d else 2)
 		var k := d.kind * 3 + l

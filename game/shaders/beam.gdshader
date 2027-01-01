@@ -6,7 +6,7 @@ global uniform float g_wet;
 
 void vertex() {
 	vec4 p = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	p.xyz *= 1.0 - 0.012;                    // un peu rapprochée de l'œil : elle suit les bosses sans passer sous le bitume
+	p.xyz *= 1.0 - 0.035;                    // rapprochée de l'œil sans changer de place à l'écran : elle ne passe pas sous une chaussée bombée
 	POSITION = PROJECTION_MATRIX * p;
 }
 
@@ -16,10 +16,10 @@ void fragment() {
 	float w = mix(0.10, 0.40, z);
 	float c = x - mix(0.15, 0.22, z);
 	float side = exp(-c * c / (w * w)) + 0.55 * exp(-x * x / (w * w * 1.6));
-	float along = smoothstep(0.0, 0.16, z) * pow(1.0 - z, 1.35) * (0.55 + 0.45 * smoothstep(0.5, 0.15, z));
+	float along = smoothstep(0.0, 0.22, z) * pow(1.0 - z, 0.95);
 	float k = side * along * smoothstep(1.0, 0.72, x) * COLOR.a * mix(1.0, 0.72, g_wet);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	k *= 0.34;                               // ici l'addition se fait sur des couleurs déjà codées : elle éclaircit davantage
 #endif
-	ALBEDO = srgb(vec3(1.0, 0.86, 0.64) * k * 0.34);
+	ALBEDO = srgb(vec3(1.0, 0.86, 0.64) * k * 0.55);
 }

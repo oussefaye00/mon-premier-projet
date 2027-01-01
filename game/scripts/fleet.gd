@@ -191,8 +191,8 @@ func _light(xf: Transform3D, nm: String, d: float) -> void:
 	if d > 95.0 or _beams >= 40 or (xf.origin + xf.basis.z * 12.0 - _eye).dot(_fwd) < 0.0:
 		return
 	var q: Dictionary = data.dims[nm]
-	var b := xf.basis * Basis.from_scale(Vector3(5.4 + q.W * 2.2, 1.0, 19.0))
-	beam.multimesh.set_instance_transform(_beams, Transform3D(b, xf * Vector3(0, 0.03, q.L * 0.5 + 9.2)))
+	var b := xf.basis * Basis.from_scale(Vector3(6.4 + q.W * 2.4, 1.0, 24.0))
+	beam.multimesh.set_instance_transform(_beams, Transform3D(b, xf * Vector3(0, 0.03, q.L * 0.5 + 11.6)))
 	beam.multimesh.set_instance_color(_beams, Color(1, 1, 1, smoothstep(95.0, 55.0, d)))
 	_beams += 1
 

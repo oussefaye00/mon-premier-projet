@@ -19,6 +19,7 @@ var goal_icon := "star"
 var goal_text := ""
 var goal_title := ""
 var _goal_rect := Rect2()
+var _mark_rect := Rect2()
 var goal_dist := -1.0
 var gauge := {}                      # {label, icon, value, color}
 var path := PackedVector3Array()
@@ -273,6 +274,7 @@ func _draw_live() -> void:
 	var cam := g.rig.cam
 	var vp := live.size
 	_bubbles(cam)
+	_mark_rect = Rect2()
 	_marker(cam, vp)
 	_objective(vp)
 	_prompts(vp)
@@ -285,27 +287,53 @@ func _bubbles(cam: Camera3D) -> void:
 		var p: Vector3 = b[0].pos + Vector3(0, 1.98 * b[0].size - (0.45 if b[0].clip.begins_with("sit") else 0.0), 0)
 		var d := cam.global_position.distance_to(p)
 		if d < 15.0 and not cam.is_position_behind(p):
-			list.append([d, p, b[1], minf(b[2] * 3.0, 1.0), Color(Ui.CREAM, 0.95), Ui.INK])
+			list.append([d, p, b, Color(Ui.CREAM, 0.95)])
 	for n: Array in g.bubbles:                    # personnages de l'histoire, passagers
 		var p: Vector3 = n[0].call()
 		if not cam.is_position_behind(p):
-			list.append([0.5, p, n[1], minf(n[2] * 3.0, 1.0), Color(Ui.YELLOW, 0.96), Ui.INK])
-	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			list.append([0.5, p, n, Color(Ui.YELLOW, 0.96)])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var f := Ui.font("text", 500)
 	var fs := int(19 * Ui.big)
-	for q: Array in list.slice(maxi(0, list.size() - 5)):
-		var a: float = q[3] * clampf((15.0 - q[0]) * 0.4, 0.0, 1.0)
-		var sz := f.get_multiline_string_size(q[2], HORIZONTAL_ALIGNMENT_LEFT, 272, fs)
+	# la plus proche se place d'abord ; les autres montent pour l'éviter, ou attendent qu'il y ait de la place
+	var taken: Array[Rect2] = [_goal_rect, _mark_rect, Rect2(safe.position, Vector2(16 + R * 2 + 206, R * 2 + 46))]
+	var out := []
+	for q: Array in list.slice(0, 8):
+		var b: Array = q[2]
+		if b.size() < 4:
+			b.append(0.0)                        # apparition progressive
+		var sz := f.get_multiline_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, 272, fs)
 		var c := cam.unproject_position(q[1])
 		var r := Rect2(c + Vector2(-sz.x * 0.5 - 13, -sz.y - 32), sz + Vector2(26, 16))
 		r.position.x = clampf(r.position.x, safe.position.x + 6, maxf(safe.end.x - r.size.x - 6, 6))
 		r.position.y = clampf(r.position.y, safe.position.y + 60, safe.end.y - 140)
-		var col: Color = q[4]
+		var free := false
+		var up := 0.0
+		while up < 110.0 and not free and r.position.y - up >= safe.position.y + 8:
+			var t := Rect2(r.position - Vector2(0, up), r.size).grow(3)
+			free = true
+			for o: Rect2 in taken:
+				if o.intersects(t):
+					free = false
+			up += 0.0 if free else 18.0
+		if q[0] > 1.0 and (not free or out.size() >= 4):      # un personnage de l'histoire parle toujours
+			b[3] = 0.0
+			continue
+		if free:
+			r.position.y -= up
+		taken.append(r)
+		b[3] = move_toward(b[3], 1.0, get_process_delta_time() * 7.0)
+		var a: float = minf(b[2] * 3.0, 1.0) * clampf((15.0 - q[0]) * 0.4, 0.0, 1.0) * b[3]
+		var col: Color = q[3]
 		col.a *= a
-		_pill(live, r, col, 13)
+		if a < 0.02:
+			continue
 		var tip := clampf(c.x, r.position.x + 18, r.end.x - 18)
-		live.draw_colored_polygon(PackedVector2Array([Vector2(tip - 9, r.end.y - 0.5), Vector2(tip + 9, r.end.y - 0.5), Vector2(tip, r.end.y + 11)]), col)
-		live.draw_multiline_string(f, r.position + Vector2(13, 7 + f.get_ascent(fs)), q[2], HORIZONTAL_ALIGNMENT_LEFT, 272, fs, -1, Color(q[5], a))
+		live.draw_colored_polygon(PackedVector2Array([Vector2(tip - 9, r.end.y - 0.5), Vector2(tip + 9, r.end.y - 0.5), Vector2(tip, clampf(c.y - 5.0, r.end.y + 11.0, r.end.y + 80.0))]), col)
+		out.append([r, col, b[1], a])
+	for o: Array in out:                         # les bulles passent par-dessus les pointes de leurs voisines
+		_pill(live, o[0], o[1], 13)
+		live.draw_multiline_string(f, (o[0] as Rect2).position + Vector2(13, 7 + f.get_ascent(fs)), o[2], HORIZONTAL_ALIGNMENT_LEFT, 272, fs, -1, Color(Ui.INK, o[3]))
 
 
 func _marker(cam: Camera3D, vp: Vector2) -> void:
@@ -330,6 +358,7 @@ func _marker(cam: Camera3D, vp: Vector2) -> void:
 			c = Vector2(420.0, c.y) if c.x > 210 else Vector2(c.x, 240.0)
 	var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0 if on else 0.0
 	c.y += bob
+	_mark_rect = Rect2(c + Vector2(-34, -46), Vector2(68, 74))
 	live.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 12), c + Vector2(9, 12), c + Vector2(0, 26)]), Ui.CREAM)
 	_badge(live, c, goal_icon, Ui.RED, 16)
 	_text(live, c + Vector2(0, -24), _far(d), 19, Ui.CREAM, "label", 700, HORIZONTAL_ALIGNMENT_CENTER)

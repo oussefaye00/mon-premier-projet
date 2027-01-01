@@ -18,6 +18,6 @@ void fragment() {
 	ALBEDO = srgb(col); ROUGHNESS = 0.9;
 	AO = mix(0.6, 1.0, z.r);
 	OPEN_SKY(AO)
-	vec3 shine = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
+	vec3 shine = glow(col, z.g, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
 	SHINE(shine)
 }

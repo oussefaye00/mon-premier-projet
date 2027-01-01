@@ -164,10 +164,13 @@ func apply(_force := false) -> void:
 	else:
 		sun.light_energy = 0.36 * smoothstep(0.03, 0.15, -d.y) * (1.0 - storm * 0.7)
 		sun.light_color = Color(0.64, 0.74, 1.0)
-	# la nuit, une lueur de ville remplace en partie la lumière du ciel : on doit toujours voir où l'on marche
-	env.ambient_light_sky_contribution = lerpf(1.0, 0.35, night)
+	# au lever et au coucher, l'œil s'habitue : la rue garde une vraie clarté, plus bleue que le ciel. La nuit, une lueur
+	# de ville remplace en partie la lumière du ciel : on doit toujours voir où l'on marche, et la clarté baisse sans remonter.
+	var adapt := smoothstep(0.30, 0.02, d.y)
+	env.ambient_light_sky_contribution = lerpf(lerpf(1.0, 0.58, adapt), 0.35, night)
 	env.ambient_light_color = Color(0.36, 0.40, 0.58).lerp(Color(0.43, 0.44, 0.55), night)
-	env.ambient_light_energy = lerpf(1.25, 1.45, night)
+	env.ambient_light_energy = lerpf(lerpf(1.25, 2.7, adapt), 1.45, night)
+	_ambient(storm)
 	env.adjustment_saturation = lerpf(1.08, 0.94, night)      # le rendu écrase les tons sombres et les sature : on compense la nuit
 	env.adjustment_contrast = lerpf(1.04, 1.0, night)
 	if indoor:
@@ -179,19 +182,20 @@ func apply(_force := false) -> void:
 	env.fog_light_color = fog
 	env.fog_density = lerpf(0.00010, 0.0011, haze * haze) + storm * 0.0018
 	env.fog_light_energy = 1.0
-	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.12, 0.7, night + dusk * 0.25))
+	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.06, -0.06, d.y))      # les lampadaires s'allument au coucher du soleil
 	RenderingServer.global_shader_parameter_set("g_wet", smoothstep(0.05, 0.6, rain))
 	var gust := smoothstep(0.45, 0.75, cloud) * 0.5 if rain_target > 0.0 else 0.0      # le vent se lève avant l'averse
 	RenderingServer.global_shader_parameter_set("g_wind", 1.0 + maxf(rain, gust) * 1.6)
-	_ambient(storm)
 	if _gl:
 		env.glow_hdr_threshold = lerpf(1.15, 0.86, night)      # ici l'image est bornée à 1 : la nuit, le halo part de plus bas
 
 
 ## Lumière du ciel reçue selon l'orientation, mesurée dans le jeu : corrige l'addition du soleil sous OpenGL et WebGL, et éclaire les claustras vus de l'intérieur.
 func _ambient(storm: float) -> void:
-	var k := Vector3.ONE.lerp(Vector3(0.42, 0.20, 0.17), dusk) * (1.0 - night) * lerpf(1.0, 0.45, storm)
-	var n := Vector3(0.170, 0.185, 0.287) * night
+	var part := env.ambient_light_sky_contribution * env.ambient_light_energy
+	var glow := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy * (1.0 - env.ambient_light_sky_contribution)
+	var k := Vector3.ONE.lerp(Vector3(0.42, 0.20, 0.17), dusk) * (1.0 - night) * lerpf(1.0, 0.45, storm) * part / 1.25
+	var n := Vector3(0.047, 0.063, 0.075) * night * part + Vector3(glow.r, glow.g, glow.b)
 	var up := (Vector3(0.327, 0.605, 1.206) + Vector3(0.332, 0.171, -0.216) * haze + Vector3(0.718, 0.559, 0.169) * cloud) * k + n
 	var side := (Vector3(0.441, 0.577, 0.783) + Vector3(0.211, 0.081, -0.111) * haze + Vector3(0.273, 0.176, 0.058) * cloud) * k + n
 	RenderingServer.global_shader_parameter_set("g_sky_up", Vector4(up.x, up.y, up.z, 1.0 if sun.shadow_enabled and sun.visible else 0.0))
