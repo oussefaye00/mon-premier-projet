@@ -273,8 +273,8 @@ func _new_fare() -> void:
 		if n[0] < 0 or r.ped_len[n[0]] < 9.0:
 			continue
 		var stand := r.ped_at(n[0], n[1])
-		var l := r.nearest_lane(stand, 12.0, true)
-		if l[0] < 0 or l[2] > 7.5 or l[1] < 5.0 or l[1] > r.lane_len[l[0]] - 5.0 or r.open[l[0]] == 0:
+		var l := r.halt(stand, 7.5)
+		if l[0] < 0:
 			continue
 		var at := r.at(l[0], l[1])
 		var path := g.route.drive(from, at, f)

@@ -254,6 +254,25 @@ func _fill(p: Place) -> void:
 	p.timer = r.randf_range(0.5, 4.0)
 
 
+## Réserve des places aux personnages de l'histoire ; l'anonyme déjà installé s'en va.
+func reserve(ids: Array) -> void:
+	reserved.clear()
+	for i: int in ids:
+		reserved[i] = true
+		if places[i].live:
+			_empty(places[i])
+
+
+func nearest(kind: int, pos: Vector3) -> int:
+	var best := -1
+	var far := INF
+	for p in places:
+		if p.kind == kind and p.pos.distance_squared_to(pos) < far:
+			far = p.pos.distance_squared_to(pos)
+			best = p.id
+	return best
+
+
 func _empty(p: Place) -> void:
 	p.live = false
 	for d in p.people:

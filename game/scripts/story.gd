@@ -6,7 +6,7 @@ const DONE := 99
 const QUESTS := {
 	train = {title = "Le train du matin", main = true, icon = "train", steps = ["Trouve Tata Coumba, la vendeuse de café, devant la gare", "Porte le thermos au Vieux Sarr avant qu'il ne refroidisse"],
 		about = "Tonton Ibou ne répond plus depuis trois jours. Il t'avait dit : « Si tu es perdu, demande Tata Coumba, devant la gare. »", end = "Tata Coumba et le Vieux Sarr croient à l'innocence d'Ibou. Il a confié les clés de son taxi à Pape."},
-	cles = {title = "Les clés du taxi", main = true, icon = "key", steps = ["Demande les clés à Pape, à l'arrêt de l'Hôtel de Ville", "Retrouve le taxi d'Ibou, rue Ismaïla Guèye", "Passe prendre Sokhna en face de l'Hôtel de Ville", "Conduis Sokhna à la Cathédrale, sans la secouer"],
+	cles = {title = "Les clés du taxi", main = true, icon = "key", steps = ["Demande les clés à Pape, à l'arrêt de l'Hôtel de Ville", "Retrouve le taxi d'Ibou, rue Ismaïla Guèye", "Passe prendre Sokhna, au coin de l'Hôtel de Ville", "Conduis Sokhna à la Cathédrale, sans la secouer"],
 		about = "Ibou a garé son taxi derrière la Chambre de Commerce, puis il est parti à pied, vers la mer.", end = "Sur la photo de Sokhna, Ibou donne une feuille à une dame qui porte un mètre de couturière autour du cou. C'était au marché Kermel."},
 	page = {title = "La page déchirée", main = true, icon = "receipt_long", steps = ["Interroge trois vendeurs autour du marché Kermel", "Va à l'atelier de Maïmouna, face au marché Sandaga", "Lis la page dans ton carnet", "Rapporte la page à Tata Coumba"],
 		about = "Une couturière a reçu une feuille des mains d'Ibou. Quelqu'un, au marché Kermel, doit la connaître.", end = "La page prouve qu'Ibou a mis son propre argent dans la tontine. La suite du carnet se trouve à la Médina."},
@@ -19,7 +19,7 @@ const COUMBA := Vector3(-143.6, 4.1, -638.1)
 const COUMBA_ROT := -1.94
 const SARR := Vector3(-20.6, 17.1, -120.0)
 const PAPE := Vector3(-41.6, 12.7, -266.0)
-const SOKHNA := Vector3(-9.0, 11.8, -276.6)
+const SOKHNA := Vector3(-25.5, 12.8, -256.6)          # sur l'allée, face aux vieux balcons
 const CATH := Vector3(-616.0, 29.3, 384.0)
 const TAXI := Vector3(-145.16, 20.17, -74.49)       # rue Ismaïla Guèye, contre le trottoir
 const TAXI_YAW := 1.613
@@ -64,7 +64,7 @@ func reset() -> void:
 	if rider:
 		rider.queue_free()
 		rider = null
-	g.world.crowd.reserved = {}
+	g.world.crowd.reserve([g.world.crowd.nearest(Crowd.CAFE, COUMBA)])          # la charrette de Coumba n'est qu'à elle
 
 
 func begin() -> void:
@@ -103,7 +103,6 @@ func place() -> void:
 		return
 	_placed = k
 	var c := g.cast
-	g.world.crowd.reserved = {9: true}
 	if not awake():
 		for id: String in ["coumba", "sarr", "pape", "sokhna"]:
 			if c.has(id) and c.at(id).distance_to(g.at()) > 30.0:
@@ -117,7 +116,7 @@ func place() -> void:
 	if not c.has("pape"):
 		c.put("pape", _floor(PAPE), 2.6, "")
 	var s := SOKHNA
-	var yaw := 2.82                          # elle regarde la façade de l'Hôtel de Ville
+	var yaw := -1.75                         # elle cadre les balcons d'en face
 	if q("cles") >= 3:
 		s = CATH
 		yaw = 3.3
@@ -223,13 +222,14 @@ func goal() -> Dictionary:
 func _kerb(p: Vector3) -> Vector3:
 	var k := "k%d" % int(p.x)
 	if not _seat.has(k):
-		var n := g.world.roads.nearest_lane(p, 40.0, true)
+		var r := g.world.roads
+		var n := r.halt(p)
+		if n[0] < 0:
+			n = r.nearest_lane(p, 40.0, true)
 		var o := p
 		if n[0] >= 0:
-			o = g.world.roads.at(n[0], n[1])
-			var side := p - o
-			side.y = 0.0
-			o += side.normalized() * 0.55
+			var d := r.dir(n[0], n[1])
+			o = r.at(n[0], n[1]) + Vector3(-d.z, 0, d.x) * 0.55
 		_seat[k] = o
 	return _seat[k]
 
@@ -680,7 +680,7 @@ func _pape_first() -> void:
 	s.give("cles")
 	g.sound.play("clef", -5.0)
 	await _s("pape", "Voilà les clés. Le taxi est rue Ismaïla Guèye, collé au trottoir. Doucement avec lui, il est plus vieux que moi.")
-	await _s("pape", "Et une étudiante le cherche aussi, ton oncle. Sokhna. Elle attend en face de l'Hôtel de Ville, avec un appareil photo. Elle dit qu'elle a une photo de lui.")
+	await _s("pape", "Et une étudiante le cherche aussi, ton oncle. Sokhna. Elle est juste en face, de l'autre côté de l'allée, avec un appareil photo. Elle dit qu'elle a une photo de lui.")
 	_taxi()
 	step("cles", 1)
 

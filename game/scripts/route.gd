@@ -30,11 +30,24 @@ func _init(r: Roads) -> void:
 			root[x] = y
 			_foot.connect_points(a, b)
 	for l in r.lane_len.size():
-		_road.add_point(l, r.at(l, r.lane_len[l] * 0.5), 1.0 if r.open[l] else 6.0)
+		var tight := maxf(0.0, _bend(l) - 1.25) if r.kind[l] == 1 else 0.0          # un virage en équerre se prend mal : on préfère un détour
+		_road.add_point(l, r.at(l, r.lane_len[l] * 0.5), (1.0 + tight * 14.0) if r.open[l] else 6.0)
 	for l in r.lane_len.size():
 		for n in r.nexts(l):
 			if n != l:
 				_road.connect_points(l, n, false)
+
+
+## Plus fort changement de cap d'une voie sur cinq mètres, en radians.
+func _bend(l: int) -> float:
+	var m := 0.0
+	var s := 0.0
+	while s < roads.lane_len[l] - 1.0:
+		var a := roads.dir(l, s)
+		var b := roads.dir(l, minf(s + 5.0, roads.lane_len[l] - 0.05))
+		m = maxf(m, absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
+		s += 1.0
+	return m
 
 
 func _link_between(a: int, b: int) -> int:
@@ -133,12 +146,28 @@ func _part(out: PackedVector3Array, l: int, s0: float, s1: float) -> void:
 ## Points à suivre au volant. « facing » : direction du véhicule, pour partir dans le bon sens.
 func drive(from: Vector3, to: Vector3, facing := Vector3.ZERO) -> PackedVector3Array:
 	var out := PackedVector3Array([from])
+	var ends := _lanes_for(to, Vector3.ZERO)
+	var exact := ends.filter(func(q: Array) -> bool: return q[2] < 4.5)          # un arrêt précis : on y va vraiment, quitte à faire le tour
+	var found := _link(from, facing, exact) if exact.size() > 0 and exact.size() < ends.size() else []
+	if found.is_empty():
+		found = _link(from, facing, ends)
+	if found.is_empty():
+		return walk(from, to)
+	var ids: PackedInt64Array = found[0]
+	for i in ids.size():
+		var l := int(ids[i])
+		_lane(out, l, found[1][1] if i == 0 else 0.0, found[2][1] if i == ids.size() - 1 else roads.lane_len[l])
+	return out
+
+
+## Meilleur enchaînement de voies jusqu'à l'une des arrivées : [voies, départ, arrivée], vide si aucun.
+func _link(from: Vector3, facing: Vector3, ends: Array) -> Array:
 	var best := INF
 	var ids: PackedInt64Array
 	var st := []
 	var en := []
 	for a: Array in _lanes_for(from, facing):
-		for b: Array in _lanes_for(to, Vector3.ZERO):
+		for b: Array in ends:
 			if a[0] == b[0] and b[1] > a[1]:
 				var g: float = b[1] - a[1] + a[2] * 3.0 + b[2] * 3.0
 				if g < best:
@@ -158,12 +187,7 @@ func drive(from: Vector3, to: Vector3, facing := Vector3.ZERO) -> PackedVector3A
 				st = a
 				en = b
 				ids = p
-	if ids.is_empty():
-		return walk(from, to)
-	for i in ids.size():
-		var l := int(ids[i])
-		_lane(out, l, st[1] if i == 0 else 0.0, en[1] if i == ids.size() - 1 else roads.lane_len[l])
-	return out
+	return [] if ids.is_empty() else [ids, st, en]
 
 
 func _lane(out: PackedVector3Array, l: int, s0: float, s1: float) -> void:

@@ -103,10 +103,10 @@ func said(text: String) -> bool:
 
 # ---------- à pied ----------
 ## Suit l'itinéraire affiché par le jeu (ou un itinéraire calculé vers « to ») jusqu'à « reach » mètres du but.
-func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false) -> bool:
+func walk(to := Vector3.INF, reach := 2.2, seconds := 260.0, sprint := false, line := false) -> bool:
 	var own := PackedVector3Array()
 	if to != Vector3.INF:
-		own = g.route.walk(g.at(), to)
+		own = PackedVector3Array([g.at(), to]) if line else g.route.walk(g.at(), to)
 	var n := int(seconds * 60.0)
 	var still := 0
 	var last := g.at()
@@ -231,10 +231,10 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 	var r := g.ride
 	if r == null:
 		return false
-	var n := int(seconds * 60.0)
 	var still := 0
 	var back := 0
 	var path := g.route.drive(g.at(), to, r.global_basis.z)
+	var n := int(maxf(seconds, Route.length(path) / 3.2 + 60.0) * 60.0)          # moins de 12 km/h de moyenne : il est coincé
 	if verbose:
 		print("    trajet en voiture : départ ", g.at().snappedf(0.1), " cap ", snappedf(rad_to_deg(atan2(r.global_basis.z.x, r.global_basis.z.z)), 1), ", but ", to.snappedf(0.1), ", ", path.size(), " points, ", snappedf(Route.length(path), 1), " m, par ", Array(path.slice(1, 5)).map(func(v: Vector3) -> Vector3: return v.snappedf(0.1)))
 	var where := g.at()

@@ -145,6 +145,7 @@ func _boot() -> void:
 			jobs.jolt(0.04))
 	world.light.new_day.connect(func(n: int) -> void: story.dawn(n))
 	hud.root.visible = false
+	_menu_open()
 	sound.music("menu")
 
 
@@ -409,6 +410,7 @@ func to_menu() -> void:
 	_wipe()
 	hero.set_active(false)
 	mode = MENU
+	_menu_open()
 	hud.root.visible = false
 	touch.root.visible = false
 	menus.close_all()
@@ -568,16 +570,31 @@ func _process(dt: float) -> void:
 		_rain.visible = false
 
 
+## Peuple d'un coup la place qu'on voit derrière le menu.
+func _menu_open() -> void:
+	_menu_view(0.0)
+	world.arrive(Vector3(-118, 0, -620))
+
+
+## Fond du menu : le rond-point de la gare, au matin. La partie commence au même endroit, donc ses dalles sont déjà chargées.
+## La gare reste dans la moitié droite de l'image, à côté des boutons.
 func _menu_view(dt: float) -> void:
 	_menu_t += dt
-	var a := _menu_t * 0.035
-	var c := Vector3(-28, 19, -14)
-	var p := c + Vector3(sin(a) * 34.0, 9.0 + sin(a * 0.7) * 3.0, cos(a) * 92.0)
+	var a := sin(_menu_t * 0.055)
+	var p := Vector3(-105.0 + a * 11.0, 6.9 + cos(_menu_t * 0.041) * 0.9, -585.5 - absf(a) * 1.5)
 	if _hold == Vector3.INF:
-		world.focus = Vector3(p.x, 0, p.z) * 0.6 + Vector3(c.x, 0, c.z) * 0.4
+		world.focus = Vector3(-118, 0, -620)
+	var l := world.light
+	l.paused = true
+	l.hour = 8.6
+	l.rain = 0.0
+	l.rain_target = 0.0
+	l.cloud = 0.34
+	l.haze = 0.25
+	var h := deg_to_rad(-50.0 - a * 5.0)
 	rig.mode = Rig.FREE
-	rig.cam.global_transform = Transform3D(Basis.looking_at((c + Vector3(0, 3, 0)) - p, Vector3.UP), p)
-	rig._fov = 58.0
+	rig.cam.global_transform = Transform3D(Basis.looking_at(Vector3(sin(h), 0.035, -cos(h)), Vector3.UP), p)
+	rig._fov = 56.0
 
 
 func _play(dt: float) -> void:

@@ -1,12 +1,12 @@
 extends "res://tests/bot.gd"
 ## Essaie pour de vrai chaque activité hors histoire principale.
 ## godot --headless --fixed-fps 60 -s res://tests/activites.gd -- <partie> [bavard]
-## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue, eau, portes
+## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue, eau, portes, halle
 
 func run() -> void:
 	await g.new_game("Awa")
 	g.hero.person.name = "Test"
-	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue", "eau", "portes"]
+	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue", "eau", "portes", "halle"]
 	for k in OS.get_cmdline_user_args():
 		if k in all:
 			await call("_" + k)
@@ -576,6 +576,30 @@ func _eau() -> void:
 
 
 ## Entrer dans chaque lieu, en sortir, puis s'éloigner : la ville doit continuer à se charger autour du joueur.
+## La halle de Kermel : on entre et on sort à pied par les quatre portes, et l'on achète à l'intérieur.
+func _halle() -> void:
+	var c := Story.KERMEL
+	await _later(c + Vector3(0, 0.6, 12), 10.5)
+	for k: Array in [["sud", Vector3(0, 0, 1)], ["est", Vector3(1, 0, 0)], ["nord", Vector3(0, 0, -1)], ["ouest", Vector3(-1, 0, 0)]]:
+		var d: Vector3 = k[1]
+		await g.drop_at(c + d * 15.4 + Vector3.UP * 0.6, 0.0)
+		await frames(20)
+		var floor_ := g.at().y
+		var ok := await walk(c + d * 31.5, 1.2, 30.0, false, true)
+		check(ok and g.hero.is_on_floor(), "sortir par la porte %s (sol %.2f puis %.2f)" % [k[0], floor_, g.at().y])
+		check(await walk(c + d * 15.4, 1.2, 30.0, false, true) and absf(g.at().y - floor_) < 0.1, "rentrer par la porte %s" % k[0])
+	check(await walk(c + Vector3(7.1, 0, 0), 1.3, 40.0), "gagner l'allée du milieu par les cheminements")
+	var best: Crowd.Place = null
+	for p in g.world.crowd.places:
+		if p.kind in Crowd.VENDORS and not p.people.is_empty() and p.pos.distance_to(c) < 20.0 and (best == null or p.pos.distance_to(g.at()) < best.pos.distance_to(g.at())):
+			best = p
+	if not check(best != null, "un vendeur dans la halle"):
+		return
+	check(await walk(best.people[0].pos, 1.9, 40.0), "rejoindre un étal de la halle")
+	await press("Acheter")
+	check(await until(func() -> bool: return g.mode == Game.PANEL, 3.0), "l'étal est ouvert")
+
+
 func _portes() -> void:
 	await _later(Vector3(-160, 5, -640))
 	for d: Dictionary in g.rooms.doors.duplicate():

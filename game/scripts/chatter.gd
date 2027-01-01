@@ -22,6 +22,7 @@ const VENDOR := {
 	natte = ["Tout est neuf, tout est propre.", "Prends ton temps, regarde.", "C'est le dernier de cette taille."],
 	cafe = ["Café Touba, bien chaud !", "Un petit café pour la route ?", "Le premier de la journée porte chance."],
 	kiosque = ["Boissons fraîches, biscuits, crédit !", "Il fait chaud, bois quelque chose.", "Qu'est-ce qu'il te faut ?"],
+	cantine = ["Entre voir, regarder ne coûte rien.", "Dis-moi ce que tu cherches, je l'ai sûrement.", "Bois quelque chose, le marché, ça donne soif."],
 }
 const GREET := ["Maa ngi fi rekk, merci !", "Ça va, et toi ? Et la famille ?", "Bonjour, la paix seulement.", "Ça va bien, on se maintient.", "Bonjour ! Belle journée, hein ?", "Ah, bonjour. Tu cherches quelque chose ?", "Bonjour, bonjour ! On se croise encore."]
 const STARTLED := ["Hé ! Doucement !", "Regarde la route !", "Tu veux ma mort, ou quoi ?", "Attention, il y a des enfants ici !", "Ralentis, le frein, ça existe !"]

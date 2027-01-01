@@ -213,6 +213,33 @@ func nearest_lane(p: Vector3, r := 40.0, connected := false) -> Array:
 	return best
 
 
+## Où s'arrêter près d'un lieu : dans une vraie rue, jamais dans un carrefour, sur un passage piéton ni en bout de voie.
+func halt(p: Vector3, r := 60.0) -> Array:
+	var best := [-1, 0.0, 1e9]
+	for l in lanes_near(p, r):
+		if kind[l] != 0 or open[l] == 0 or not main[l] & 1 or lane_len[l] < 18.0:
+			continue
+		var s := 8.0
+		while s < lane_len[l] - 9.0:
+			var q := at(l, s)
+			var t := dir(l, s)
+			var d := q.distance_to(p)
+			if d < r and _free_of_crossings(l, s, 5.5):
+				if (p.x - q.x) * -t.z + (p.z - q.z) * t.x < 0.0:          # de l'autre côté de la rue : il faudrait traverser
+					d += 4.0
+				if d < best[2]:
+					best = [l, s, d]
+			s += 1.0
+	return best
+
+
+func _free_of_crossings(l: int, s: float, room: float) -> bool:
+	for i in range(cross_first[l], cross_first[l + 1]):
+		if absf(cross_s[i] - s) < room:
+			return false
+	return true
+
+
 func nearest_link(p: Vector3, r := 40.0, only := -1) -> Array:
 	var best := [-1, 0.0, 1e9]
 	for l in links_near(p, r):
