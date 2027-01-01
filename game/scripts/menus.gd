@@ -535,9 +535,15 @@ func _tab_carte(o: VBoxContainer) -> void:
 	mv.set_anchors_preset(Control.PRESET_FULL_RECT)
 	b.add_child(mv)
 	var info := Ui.label("Touche la carte pour poser un repère : l'itinéraire s'affiche.", 21, Ui.CREAM, "label", 600)
-	info.add_theme_color_override("font_outline_color", Ui.DEEP)
-	info.add_theme_constant_override("outline_size", 8)
-	info.position = Vector2(16, 10)
+	var tag := StyleBoxFlat.new()                  # lisible par-dessus les noms de rues
+	tag.bg_color = Color(Ui.DEEP, 0.9)
+	tag.set_corner_radius_all(12)
+	tag.content_margin_left = 14
+	tag.content_margin_right = 14
+	tag.content_margin_top = 5
+	tag.content_margin_bottom = 7
+	info.add_theme_stylebox_override("normal", tag)
+	info.position = Vector2(12, 12)
 	b.add_child(info)
 	var side := Ui.col(10)
 	side.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)

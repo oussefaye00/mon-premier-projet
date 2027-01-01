@@ -17,6 +17,7 @@ func run() -> void:
 	await g.new_game("Awa")
 	check(g.playing and g.mode == Game.PLAY, "une partie démarre")
 	check(g.state.money == 5000, "bourse de départ")
+	check(absf(g.world.light.hour - 7.55) < 0.1, "l'histoire commence à 7 h 33 (%.2f h)" % g.world.light.hour)
 	if from > 1:
 		await _jump(from)
 	for n in range(from, to + 1):
@@ -170,9 +171,15 @@ func _part6() -> void:
 	g.menus.close_top()
 	await frames(4)
 	check(g.mode == Game.PLAY, "on continue à explorer")
+	var l := g.world.light
+	l.hour = 17.25
+	l.cloud = 0.7
+	l.cloud_target = 0.7
 	check(g.save(true), "sauvegarde")
 	var money := g.state.money
 	await g.to_menu()
 	check(g.mode != Game.PLAY and not g.playing and g.menus.top_name == "accueil", "retour au menu")
 	check(await g.resume(), "reprendre la partie")
+	await frames(3)
+	check(absf(l.hour - 17.25) < 0.1 and absf(l.cloud - 0.7) < 0.05 and not l.paused, "l'heure et le temps qu'il fait sont retrouvés (%.2f h, nuages %.2f)" % [l.hour, l.cloud])
 	check(g.state.money == money and g.story.q("page") == Story.DONE and g.mode == Game.PLAY, "la partie est retrouvée intacte")

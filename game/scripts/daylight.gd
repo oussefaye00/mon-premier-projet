@@ -27,7 +27,7 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
 var world_env: WorldEnvironment
-var _last := -10.0
+var _since := 9.0
 var drift := 0.0
 var rng := RandomNumberGenerator.new()
 var _weather_t := 0.0
@@ -114,7 +114,8 @@ func _process(dt: float) -> void:
 	rain = move_toward(rain, rain_target, dt * 0.05)
 	cloud = move_toward(cloud, cloud_target, dt * 0.02)
 	haze = move_toward(haze, haze_target, dt * 0.01)
-	if absf(Time.get_ticks_msec() * 0.001 - _last) > 1.2 or speed > 3.0:
+	_since += dt                                     # le ciel suit l'heure du jeu, pas l'horloge du téléphone
+	if _since > 1.2 or speed > 3.0:
 		apply()
 
 
@@ -132,7 +133,7 @@ func change_weather() -> void:
 
 
 func apply(_force := false) -> void:
-	_last = Time.get_ticks_msec() * 0.001
+	_since = 0.0
 	var d := sun_at(hour)
 	var m := sun_at(fmod(hour + 12.0, 24.0))
 	m = Vector3(m.x, absf(m.y) * 0.8 + 0.25, m.z - 0.4).normalized()

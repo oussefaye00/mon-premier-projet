@@ -572,6 +572,10 @@ func _process(dt: float) -> void:
 
 ## Peuple d'un coup la place qu'on voit derrière le menu.
 func _menu_open() -> void:
+	var l := world.light                       # une fois pour toutes : ensuite, l'heure et le temps sont ceux de la partie chargée
+	l.paused = true
+	l.hour = 8.6
+	l.rain = 0.0; l.rain_target = 0.0; l.cloud = 0.34; l.cloud_target = 0.34; l.haze = 0.25; l.haze_target = 0.25
 	_menu_view(0.0)
 	world.arrive(Vector3(-118, 0, -620))
 
@@ -584,13 +588,6 @@ func _menu_view(dt: float) -> void:
 	var p := Vector3(-105.0 + a * 11.0, 6.9 + cos(_menu_t * 0.041) * 0.9, -585.5 - absf(a) * 1.5)
 	if _hold == Vector3.INF:
 		world.focus = Vector3(-118, 0, -620)
-	var l := world.light
-	l.paused = true
-	l.hour = 8.6
-	l.rain = 0.0
-	l.rain_target = 0.0
-	l.cloud = 0.34
-	l.haze = 0.25
 	var h := deg_to_rad(-50.0 - a * 5.0)
 	rig.mode = Rig.FREE
 	rig.cam.global_transform = Transform3D(Basis.looking_at(Vector3(sin(h), 0.035, -cos(h)), Vector3.UP), p)

@@ -13,6 +13,7 @@ var _drag := {}                      # doigt -> position
 var _pinch := 0.0
 var _moved := 0.0
 var _hover := ""
+var _fresh := true
 signal picked(p: Vector3)
 
 
@@ -32,6 +33,11 @@ func _ready() -> void:
 		_collect()
 	var p := g.at()
 	center = Vector2(p.x, p.z)
+	resized.connect(func() -> void:
+		if _fresh and size.y > 50.0:           # à l'ouverture, on voit le quartier ; dézoomer montre toute la carte
+			_fresh = false
+			zoom = maxf(zoom, minf(size.x, size.y) / SIDE * 1.4)
+		_clampit())
 
 
 ## Une étiquette par rue, sur son plus long tronçon droit, répétée si la rue est longue.
@@ -57,6 +63,8 @@ func _collect() -> void:
 					ok = false
 			if ok:
 				kept.append(q)
+				if q[1].x < Limits.X0 or q[1].x > Limits.X1 or q[1].z < Limits.Z0 or q[1].z > Limits.Z1:
+					continue
 				var a := atan2(q[2].z, q[2].x)
 				if absf(a) > PI * 0.5:
 					a = wrapf(a + PI, -PI, PI)
@@ -73,7 +81,9 @@ func to_world(q: Vector2) -> Vector2:
 
 func _clampit() -> void:
 	zoom = clampf(zoom, minf(size.x, size.y) / SIDE * 0.95, 4.5)
-	center = center.clamp(Vector2(WEST, WEST), Vector2(WEST + SIDE, WEST + SIDE))
+	var half := size * 0.5 / zoom                 # l'écran reste rempli par la carte tant qu'elle est assez grande
+	for i in 2:
+		center[i] = clampf(center[i], WEST + half[i], WEST + SIDE - half[i]) if half[i] * 2.0 < SIDE else WEST + SIDE * 0.5
 	queue_redraw()
 
 
@@ -141,7 +151,7 @@ func _tap(q: Vector2) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("26688f"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("262f45"))          # au-delà, rien n'est encore construit : ni terre, ni mer
 	var a := to_px(Vector2(WEST, WEST))
 	draw_texture_rect(tex, Rect2(a, Vector2(SIDE, SIDE) * zoom), false)
 	# limite de la zone jouable
@@ -156,9 +166,33 @@ func _draw() -> void:
 	draw_dashed_line(Vector2(z1.x, z0.y), z1, Ui.RED, 3, 14)
 	draw_dashed_line(z1, Vector2(z0.x, z1.y), Ui.RED, 3, 14)
 	draw_dashed_line(Vector2(z0.x, z1.y), z0, Ui.RED, 3, 14)
+	# noms des lieux : d'abord les grands, jamais l'un sur l'autre ; ceux qui ne tiennent pas apparaissent en zoomant
+	var fl := Ui.font("label", 700)
+	var used: Array[Rect2] = []
+	var tags := []
+	var spots := g.landmarks().filter(func(m: Dictionary) -> bool: return Rect2(Vector2.ZERO, size).grow(30).has_point(to_px(Vector2(m.pos.x, m.pos.z))))
+	spots.sort_custom(func(m: Dictionary, n: Dictionary) -> bool: return not m.get("small", false) and n.get("small", false))
+	for m: Dictionary in spots:
+		used.append(Rect2(to_px(Vector2(m.pos.x, m.pos.z)) - Vector2(17, 17), Vector2(34, 34)))
+	for i in spots.size():
+		var m: Dictionary = spots[i]
+		if zoom <= 0.55 and m.get("small", false):
+			continue
+		var c := to_px(Vector2(m.pos.x, m.pos.z))
+		var w := fl.get_string_size(m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		for o: Vector2 in [Vector2(-w * 0.5, 36), Vector2(-w * 0.5, -24), Vector2(23, 6), Vector2(-w - 23, 6)]:
+			var r := Rect2(c + o - Vector2(3, 17), Vector2(w + 6, 23))
+			var free := true
+			for j in used.size():
+				if j != i and used[j].intersects(r):
+					free = false
+					break
+			if free:
+				used.append(r)
+				tags.append([c + o, m.name])
+				break
 	# rues
 	var f := Ui.font("label", 600)
-	var used: Array[Rect2] = []
 	for n: Array in _names:
 		if n[3] * zoom < 40.0 and zoom < 1.1:
 			continue
@@ -195,16 +229,12 @@ func _draw() -> void:
 			draw_polyline(pts, Ui.DEEP, 9, true)
 			draw_polyline(pts, Ui.SKY, 5, true)
 	# lieux
-	var fl := Ui.font("label", 700)
-	for m: Dictionary in g.landmarks():
-		var c := to_px(Vector2(m.pos.x, m.pos.z))
-		if not Rect2(Vector2.ZERO, size).grow(30).has_point(c):
-			continue
-		g.hud._badge(self, c, m.icon, m.color, 13 if m.get("small", false) else 16)
-		if zoom > 0.55 or not m.get("small", false):
-			var w := fl.get_string_size(m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_string_outline(fl, c + Vector2(-w * 0.5, 36), m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Ui.CREAM)
-			draw_string(fl, c + Vector2(-w * 0.5, 36), m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.DEEP)
+	for i in range(spots.size() - 1, -1, -1):
+		var m: Dictionary = spots[i]
+		g.hud._badge(self, to_px(Vector2(m.pos.x, m.pos.z)), m.icon, m.color, 13 if m.get("small", false) else 16)
+	for t: Array in tags:
+		draw_string_outline(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Ui.CREAM)
+		draw_string(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.DEEP)
 	if g.hud.goal != Vector3.INF:
 		var c := to_px(Vector2(g.hud.goal.x, g.hud.goal.z))
 		draw_arc(c, 24 + sin(Time.get_ticks_msec() * 0.005) * 3, 0, TAU, 32, Ui.RED, 4, true)

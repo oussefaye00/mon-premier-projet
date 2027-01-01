@@ -52,7 +52,7 @@ func run() -> void:
 	g.world.light.hour = 22.5
 	g._tune_t = 0.0
 	await frames(120)
-	check(g.sound._track == "nuit" and L.has("grillons"), "nuit : musique et grillons")
+	check(g.sound._track == "nuit" and L.has("grillons"), "nuit : musique et grillons (%s, nuit %.2f, pluie %.2f, %s)" % [g.sound._track, g.world.light.night, g.world.light.rain, L.has("grillons")])
 	g.world.light.hour = 11.0
 	g.story._taxi()
 	var p := Vector3(-145.16, 20.17, -74.49)
