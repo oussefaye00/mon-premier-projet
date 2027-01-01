@@ -14,10 +14,10 @@ uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 
 // épaisseur de nuage en un point du plafond ; cover : part de ciel couverte
-float puff(vec2 p, float cover, float fine) {
+float puff(vec2 p, float cover, float fine, float crumb) {
 	float big = texture(clouds, p).r;
 	float d = big * 0.80 + texture(clouds, p * 0.31 + 0.17).r * 0.20;
-	d -= (1.0 - texture(clouds, p * 4.3 + 0.4).g) * 0.13 * fine;
+	d -= crumb * 0.17 * fine;
 	return max(0.0, d - (1.0 - cover));
 }
 
@@ -69,13 +69,16 @@ void sky() {
 		vec3 acc = vec3(0.0);
 		float fine = AT_CUBEMAP_PASS ? 0.0 : 1.0;
 		int steps = AT_CUBEMAP_PASS ? 1 : 5;
+		// le détail est lu une seule fois : sinon ses copies décalées dessinent un peigne au bord des nuages
+		vec2 mid_ = dir * 0.1245 + wind;
+		float crumb = (1.0 - texture(clouds, mid_ * 4.3 + 0.4).g) * 0.62 + (1.0 - texture(clouds, mid_ * 11.7 + 0.1).g) * 0.38;
 		for (int i = 0; i < steps; i++) {
 			float k = (float(i) + 0.5) / float(steps);
 			vec2 p = dir * (0.118 + 0.0130 * k) + wind;
 			float shape = 1.0 - pow(abs(k * 2.0 - 0.75), 2.0) * 0.55;          // ventre plat, sommet bombé
-			float dn = puff(p, cover * shape, fine);
+			float dn = puff(p, cover * shape, fine, crumb * (1.25 - 0.5 * k));
 			if (dn > 0.0) {
-				float sh = puff(p + sunv, cover * shape, 0.0) + puff(p + sunv * 2.6, cover * shape, 0.0) * 0.7;
+				float sh = puff(p + sunv, cover * shape, 0.0, 0.0) + puff(p + sunv * 2.6, cover * shape, 0.0, 0.0) * 0.7;
 				float lit = exp(-sh * 3.4) * 0.85 + 0.15;
 				float a = 1.0 - exp(-dn * 26.0 / float(steps));
 				float rim = pow(max(mu, 0.0), 10.0) * (1.0 - a) * 1.2;

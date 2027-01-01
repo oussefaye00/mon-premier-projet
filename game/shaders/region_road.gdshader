@@ -79,9 +79,9 @@ void fragment() {
 		}
 		float dust = smoothstep(1.7, 0.2, e + rag * 1.2) * (k <= 2 ? 0.55 : 0.85) + smoothstep(0.60, 0.95, nz.b) * (k >= 4 ? 0.42 : 0.14);
 		if (cap) { dust = smoothstep(0.52, 0.80, nz.b) * 0.5; }
-		col = mix(col, vec3(0.335, 0.255, 0.170) * (0.8 + 0.4 * a.a), clamp(dust, 0.0, 0.9) * 0.75);
+		col = mix(col, vec3(0.340, 0.282, 0.206) * (0.8 + 0.4 * a.a), clamp(dust, 0.0, 0.9) * 0.75);
 	} else if (k == 10) {
-		col = mix(col * 1.05, vec3(0.335, 0.255, 0.170), smoothstep(0.45, 0.95, nz.b + n2.g * 0.3) * 0.8);
+		col = mix(col * 1.05, vec3(0.340, 0.282, 0.206), smoothstep(0.45, 0.95, nz.b + n2.g * 0.3) * 0.8);
 	} else if (k == 12) {
 		col = col * vec3(0.80, 0.74, 0.68);
 		float s = UV.y / 0.62;
@@ -94,7 +94,7 @@ void fragment() {
 	} else if (k >= 13) {
 		float c = abs(UV.x - w * 0.5);
 		float rut = line(c - 0.78, 0.30, 0.22);
-		col = mix(col * 0.62, vec3(0.350, 0.270, 0.182) * (0.75 + a.a * 0.5), 0.55);
+		col = mix(col * 0.62, vec3(0.350, 0.292, 0.215) * (0.75 + a.a * 0.5), 0.55);
 		col *= 0.93 + 0.20 * nz.r;
 		if (k <= 14 && !cap) { col *= 1.0 - 0.13 * rut; }
 	}

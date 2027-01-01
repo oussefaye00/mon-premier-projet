@@ -32,6 +32,7 @@ func _init() -> void:
 func _ready() -> void:
 	roads = load("res://assets/data/roads.res")
 	roads.build_grid()
+	_plateau = roads
 	light = Daylight.new()
 	add_child(light)
 	city = City.new()
@@ -112,6 +113,80 @@ func lane_block(w: Lines.Way, s: float, half: float, reach: float, _who: Variant
 		if d.pos.distance_squared_to(a) < 900.0:
 			see.call(d.pos, 0.3)
 	return best
+
+
+# ---------- réseau local hors du Plateau ----------
+var _plateau: Roads
+var _job: LocalRoads
+var _task := -1
+var _net_at := Vector3.INF           # centre du réseau en service ; INF : Plateau
+var _lane_keys := PackedInt64Array()
+var _link_keys := PackedInt64Array()
+
+func _in_plateau(p: Vector3, m := 0.0) -> bool:
+	return absf(p.x + 64.0) < 704.0 - m and absf(p.z + 64.0) < 704.0 - m
+
+
+## Fait suivre au réseau de rues les déplacements du joueur. now : tout de suite (après un voyage).
+func network(now := false) -> void:
+	if _in_plateau(focus, -40.0 if _net_at == Vector3.INF else 40.0):
+		if _net_at != Vector3.INF:
+			_drop_job()
+			_net_at = Vector3.INF
+			_switch(_plateau, PackedInt64Array(), PackedInt64Array())
+		return
+	var need := _net_at == Vector3.INF or _net_at.distance_to(focus) > 210.0
+	if _job and (now or _job.centre.distance_to(focus) > 330.0):
+		_drop_job()
+	if _job == null:
+		if not need:
+			return
+		_job = LocalRoads.new(region, Vector3(focus.x, 0, focus.z) + (Vector3(region.ahead.x, 0, region.ahead.z).limit_length(120.0) if not now else Vector3.ZERO))
+	if now:
+		while not _job.gather():
+			pass
+		_job.step()
+	elif not _job.gather():
+		return
+	elif region._threaded:
+		if _task < 0:
+			_task = WorkerThreadPool.add_task(_job.step.bind(0))
+			return
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	elif not _job.step(3000):
+		return
+	_net_at = _job.centre
+	_switch(_job.roads, _job.lane_key, _job.link_key)
+	_job = null
+
+
+func _drop_job() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	_job = null
+
+
+func _switch(r: Roads, lanes: PackedInt64Array, links: PackedInt64Array) -> void:
+	traffic.rebase(r, _map(_lane_keys, lanes), _map(_link_keys, links))
+	crowd.rebase(r, _map(_link_keys, links))
+	roads = r
+	_lane_keys = lanes
+	_link_keys = links
+
+
+func _map(a: PackedInt64Array, b: PackedInt64Array) -> PackedInt32Array:
+	var d := {}
+	for i in b.size():
+		d[b[i]] = i
+	var o := PackedInt32Array()
+	o.resize(a.size())
+	for i in a.size():
+		o[i] = d.get(a[i], -1)
+	return o
 
 
 func far() -> float:
@@ -223,6 +298,7 @@ func arrive(p: Vector3, fill := true) -> void:
 	traffic.eye = eye
 	crowd.eye = eye
 	if fill:
+		network(true)
 		traffic.clear()
 		crowd.clear()
 		crowd.hour = light.hour
@@ -245,9 +321,12 @@ func _process(dt: float) -> void:
 	traffic.night = light.night > 0.35 or light.rain > 0.5
 	crowd.hour = light.hour
 	crowd.rain = light.rain
-	if city.parked_dirty:
+	if city.parked_dirty or region.cars_dirty:
 		city.parked_dirty = false
-		fleet.set_parked(city)
+		region.cars_dirty = false
+		fleet.set_parked(city, region)
+	if running and focus.y < 260.0:
+		network()
 	if running:
 		traffic.step(dt)
 		crowd.step(dt)

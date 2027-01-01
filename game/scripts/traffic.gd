@@ -82,17 +82,7 @@ var _cars_turn := {}               # passage piéton -> instant jusqu'auquel c'e
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for l in roads.lane_len.size():
-		for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
-			var c := roads.cross_id[i]
-			if not link_hits.has(c):
-				link_hits[c] = []
-			link_hits[c].append([l, roads.cross_s[i]])
-	for i in roads.stop_lane.size():
-		var l := roads.stop_lane[i]
-		if not stops_on.has(l):
-			stops_on[l] = []
-		stops_on[l].append([roads.stop_s[i], i])
+	_learn()
 	for i in 12:
 		var b := AnimatableBody3D.new()
 		b.sync_to_physics = false
@@ -106,6 +96,71 @@ func _ready() -> void:
 		add_child(b)
 		_bodies.append(b)
 	_signals()
+
+
+## Passages piétons et arrêts de chaque voie.
+func _learn() -> void:
+	link_hits.clear()
+	stops_on.clear()
+	for l in roads.lane_len.size():
+		for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
+			var c := roads.cross_id[i]
+			if not link_hits.has(c):
+				link_hits[c] = []
+			link_hits[c].append([l, roads.cross_s[i]])
+	for i in roads.stop_lane.size():
+		var l := roads.stop_lane[i]
+		if not stops_on.has(l):
+			stops_on[l] = []
+		stops_on[l].append([roads.stop_s[i], i])
+
+
+## Change de réseau sans faire disparaître les voitures : chacune retrouve sa voie dans le nouveau.
+func rebase(r: Roads, lanes: PackedInt32Array, links: PackedInt32Array) -> void:
+	var stay: Array[Car] = []
+	var go := func(l: int) -> int: return lanes[l] if l >= 0 and l < lanes.size() else -1
+	for c in cars:
+		var l: int = go.call(c.lane)
+		if l < 0:
+			_remove(c)
+			continue
+		c.lane = l
+		c.prev = go.call(c.prev)
+		var plan: Array[int] = []
+		for t in c.plan:
+			if go.call(t) < 0:
+				break
+			plan.append(go.call(t))
+		c.plan = plan
+		var g: Array[int] = []
+		for t in c.grants:
+			if go.call(t) >= 0:
+				g.append(go.call(t))
+		c.grants = g
+		c.tail = c.tail.filter(func(q: Array) -> bool: return go.call(q[0]) >= 0).map(func(q: Array) -> Array: return [go.call(q[0]), q[1]])
+		c.into = 0
+		c.last_stop = -1
+		stay.append(c)
+	cars = stay
+	var b := {}
+	for x: int in busy:
+		if x < links.size() and links[x] >= 0:
+			b[links[x]] = busy[x]
+	busy = b
+	mine.clear()
+	for d: Dictionary in [_sib, _occ, _round, _users, _req, _long, _whole, _cars_turn]:
+		d.clear()
+	roads = r
+	for c in cars:
+		for t in c.grants:
+			_users[t] = int(_users.get(t, 0)) + 1
+		for q: Array in c.tail:
+			_users[q[0]] = int(_users.get(q[0], 0)) + 1
+	_learn()
+	_sig.multimesh.instance_count = r.sig_pos.size()
+	_place_signals()
+	for c in cars:
+		_extend(c)
 
 
 # ---------- feux tricolores ----------
@@ -149,15 +204,19 @@ func _signals() -> void:
 	mm.use_custom_data = true
 	mm.mesh = st.commit()
 	mm.instance_count = roads.sig_pos.size()
-	for i in roads.sig_pos.size():
-		var a := roads.sig_rot[i]
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(cos(a), -sin(a))), roads.sig_pos[i]))
 	_sig.multimesh = mm
+	_place_signals()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/signal.gdshader")
 	_sig.material_override = m
 	_sig.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_sig)
+
+
+func _place_signals() -> void:
+	for i in roads.sig_pos.size():
+		var a := roads.sig_rot[i]
+		_sig.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(cos(a), -sin(a))), roads.sig_pos[i]))
 
 
 # ---------- naissance et disparition ----------

@@ -30,7 +30,7 @@ void fragment() {
 	float town = clamp(s.a * 2.0 - 1.0, 0.0, 1.0);
 	float green = smoothstep(0.004, 0.055, sat.g - sat.r * 0.86);
 	float l = dot(sat, vec3(0.3, 0.55, 0.15));
-	sat = mix(vec3(l), sat, 1.22) * 0.74;                                   // l'image vue de l'espace est voilée par l'air
+	sat = mix(vec3(l) * vec3(1.06, 1.0, 0.88), sat, mix(1.0, 0.72, town)) * 0.76;                                   // l'image vue de l'espace est voilée par l'air
 	vec3 nz = texture(noise, v_w.xz * 0.013).rgb;
 	float near = 1.0 - smoothstep(60.0, 420.0, dist);
 	vec3 col = sat;
@@ -44,10 +44,12 @@ void fragment() {
 		vec3 bare = mix(sand, dirt, smoothstep(0.35, 0.65, nz.b + (wide.r - 0.3) * 0.8));
 		float g = smoothstep(0.35, 0.75, green * 0.9 + (nz.g - 0.5) * 0.9 + (1.0 - town) * 0.08 - town * 0.22);
 		vec3 mat = mix(bare / vec3(0.607, 0.440, 0.240), grass / vec3(0.167, 0.200, 0.046), g);          // grain seul, autour de 1
-		vec3 mean = mix(vec3(0.335, 0.262, 0.178), vec3(0.120, 0.138, 0.052), g);
+		vec3 mean = mix(vec3(0.350, 0.290, 0.212), vec3(0.120, 0.138, 0.052), g);
 		vec3 tint = clamp(mix(sat * 1.15, mean, 0.55) / mean, vec3(0.45), vec3(1.7));
 		float det = 1.0 - smoothstep(12.0, 120.0, dist);
 		col = mix(sat, mean * mix(vec3(1.0), mat, 0.30 + 0.70 * det) * tint * (0.82 + 0.36 * nz.r), near);
+		vec3 fine = tx(texture(tex_a, vec3(v_w.zx * 1.07, 6.0)).rgb) / vec3(0.607, 0.440, 0.240);      // gravillons, à portée de pas
+		col *= mix(1.0, 0.45 + 0.55 * dot(fine, vec3(0.333)), (1.0 - smoothstep(4.0, 26.0, dist)) * (1.0 - g));
 		vec2 nm = (texture(tex_b, vec3(v_w.xz * 0.25, g > 0.5 ? 5.0 : 9.0)).xy * 2.0 - 1.0) * det;
 		n = normalize(n + vec3(nm.x, 0.0, nm.y) * 0.8);
 	}

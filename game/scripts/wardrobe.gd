@@ -7,7 +7,7 @@ static func c(h: String) -> Color:
 	return Color(h)
 
 
-const HERO := {skin = Color("4f3122"), hair = Color("0f0c0a"), beard = 0.28}
+const HERO := {skin = Color("553a29"), hair = Color("120f0d"), beard = 0.42}
 
 ## La garde-robe du joueur : corps (maillage), couleurs.
 static var OUTFITS := {

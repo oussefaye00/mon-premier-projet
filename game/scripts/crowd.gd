@@ -88,16 +88,13 @@ var _blob: MultiMeshInstance3D
 var _stool: MultiMeshInstance3D
 var _grid := {}
 var _pgrid := {}
+var _local := false
 var _tick := 0
 var _refill := 0.0
 
 
 func _ready() -> void:
-	for l in roads.ring.size():
-		if roads.ring[l] > 0:
-			for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
-				var x := roads.cross_id[i]
-				_over_ring[x] = 0.12 if _walkway(roads.ped_a[x]) and _walkway(roads.ped_b[x]) else 0.01
+	_learn()
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	data = load("res://assets/chars/crowd.res")
 	var full := ShaderMaterial.new()
@@ -143,6 +140,54 @@ func _ready() -> void:
 	_make_places()
 
 
+func _learn() -> void:
+	_over_ring.clear()
+	for l in roads.ring.size():
+		if roads.ring[l] > 0:
+			for i in range(roads.cross_first[l], roads.cross_first[l + 1]):
+				var x := roads.cross_id[i]
+				_over_ring[x] = 0.12 if _walkway(roads.ped_a[x]) and _walkway(roads.ped_b[x]) else 0.01
+
+
+## Change de réseau sous les pas des passants : chacun retrouve son trottoir, chaque groupe sa place.
+func rebase(r: Roads, links: PackedInt32Array) -> void:
+	for d in peds:
+		if d.place != null or d.dead or d.link < 0:
+			continue
+		var l := links[d.link] if d.link < links.size() else -1
+		var n := links[d.nxt] if d.nxt >= 0 and d.nxt < links.size() else -1
+		if l < 0:
+			_drop(d)
+			continue
+		d.link = l
+		d.nxt = n
+		if d.on_cross >= 0:
+			d.on_cross = links[d.on_cross] if d.on_cross < links.size() else -1
+	var old := {}
+	for p in places:
+		if p.live:
+			old[Vector3i(p.pos * 2.0)] = p
+	roads = r
+	_learn()
+	places.clear()
+	_pgrid.clear()
+	_make_places(true)
+	for i in places.size():
+		var k := Vector3i(places[i].pos * 2.0)
+		if old.has(k):
+			var p: Place = old[k]
+			p.id = places[i].id
+			var c := Vector2i(int(floor(p.pos.x / 32.0)), int(floor(p.pos.z / 32.0)))
+			_pgrid[c][(_pgrid[c] as Array).find(places[i])] = p
+			places[i] = p
+			old.erase(k)
+	for k: Vector3i in old:
+		_empty(old[k])
+	for d in peds:
+		if d.place == null and not d.dead and d.nxt < 0:
+			_choose(d)
+
+
 func _simple(mesh: Mesh, m: Material, cap: int) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -160,18 +205,21 @@ func _simple(mesh: Mesh, m: Material, cap: int) -> MultiMeshInstance3D:
 
 
 # ---------- lieux de vie ----------
-func _make_places() -> void:
+func _make_places(local := false) -> void:
+	_local = local
 	for i in roads.spot_kind.size():
 		var a := roads.spot_rot[i]
 		_place(roads.spot_kind[i], roads.spot_pos[i], Basis(Vector3.UP, atan2(cos(a), -sin(a))))
 	var r := RandomNumberGenerator.new()
 	r.seed = 4417
 	for l in roads.ped_len.size():             # groupes qui discutent, là où le trottoir est large
-		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 7.0 or r.randf() > 0.34 or roads.blocked(l):
+		if local:                              # le même groupe au même endroit, quel que soit le morceau de ville chargé
+			r.seed = hash(Vector3i(roads.ped_pts[roads.ped_first[l]] * 2.0))
+		if roads.ped_kind[l] in [1, 2] or roads.ped_len[l] < 7.0 or r.randf() > (0.2 if local else 0.34) or roads.blocked(l):
 			continue
 		var s := roads.ped_len[l] * r.randf_range(0.35, 0.65)
 		var q := _room(l, s)
-		if maxf(q.x, q.y) < 1.2:
+		if maxf(q.x, q.y) < (0.4 if local else 1.2):
 			continue
 		var t := (roads.ped_at(l, s + 0.5) - roads.ped_at(l, s - 0.5)).normalized()
 		var right := t.cross(Vector3.UP).normalized()
@@ -184,7 +232,7 @@ func _place(k: int, pos: Vector3, b: Basis) -> void:
 	p.kind = k
 	p.pos = pos
 	p.basis = b
-	p.id = places.size()
+	p.id = places.size() if roads.main.is_empty() or not _local else hash(Vector3i(pos * 2.0)) & 0xffffff
 	places.append(p)
 	var c := Vector2i(int(floor(pos.x / 32.0)), int(floor(pos.z / 32.0)))
 	if not _pgrid.has(c):

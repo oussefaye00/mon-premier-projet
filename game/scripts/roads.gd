@@ -285,8 +285,12 @@ func _find_main() -> void:
 			break
 
 
-func build_grid() -> void:
-	_find_main()
+func build_grid(local := false) -> void:
+	if local:                                # réseau provisoire : tout y est utilisable
+		main.resize(lane_len.size())
+		main.fill(3)
+	else:
+		_find_main()
 	for l in lane_len.size():
 		if kind[l] == 0:
 			var s := 0.0

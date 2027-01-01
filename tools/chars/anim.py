@@ -99,7 +99,15 @@ def runs(m):
     return [r for r in o if r[1] >= 3]
 
 
-def locomotion(rig, name, lam=1.0, arms=1.0):
+def erect(G, deg):
+    """Redresse le buste de deg degrés, réparti le long du dos ; la tête n'en prend que la moitié."""
+    G = dict(G); rot = lambda k: Ro.from_euler("x", -deg * k, degrees=True).as_matrix(); f = lambda b: 0 if b in ("Root", "pelvis") or b.split("_")[0] in ("thigh", "calf", "foot", "ball") else {"spine_01": .35, "spine_02": .7, "neck_01": .8, "head": .5}.get(b, 1.0)
+    for b in G:
+        if f(b): G[b] = rot(f(b)) @ G[b]
+    return G
+
+
+def locomotion(rig, name, lam=1.0, arms=1.0, up=0.0, dos=0.0):
     """Cycle de marche ou de course : appuis fixes au sol quand le corps avance de S mètres par cycle."""
     G, pel, T, c = rig.retarget(name); bP = source(name)[3]; V, W = contacts(c, T, bP); n = len(pel) - 1; ph = np.arange(n + 1) / n; k = rig.k; S = V * T * k * lam; P = rig.fk(G, pel); tgt = {}; info = {}
     for q in "lr":                      # foulée raccourcie ou allongée autour de la hanche
@@ -117,6 +125,7 @@ def locomotion(rig, name, lam=1.0, arms=1.0):
         if len(idx):                    # entre deux appuis : raccord doux
             x = np.concatenate([idx - n, idx, idx + n]); y = np.concatenate([cor[idx]] * 3); f = np.arange(n); j = np.searchsorted(x, f, "right") - 1; x0, x1 = x[j], x[np.minimum(j + 1, len(x) - 1)]; u = np.clip((f - x0) / np.maximum(x1 - x0, 1), 0, 1)[:, None]; u = u * u * (3 - 2 * u); cor = y[j] + (y[np.minimum(j + 1, len(x) - 1)] - y[j]) * u
         t = a[:n] + cor; t[:, 1] = np.maximum(t[:, 1], ra - .004); tgt[q] = np.concatenate([t, t[:1]])
+    pel = pel + [0, up, 0]; G = erect(G, dos) if dos else G              # jambes plus tendues, buste droit
     G, pel = rig.ik(G, pel, tgt); s0 = info["l"][0][0] if info["l"] else 0; roll = lambda x: np.concatenate([np.roll(x[:n], -s0, 0), np.roll(x[:n], -s0, 0)[:1]]); G = {b: roll(m) for b, m in G.items()}; pel = roll(pel); W2 = {q: [((i - s0) % n, L) for i, L in info[q]] for q in "lr"}; bl = {q: np.roll(W[q][1], -s0) for q in "lr"}; return dict(G=G, pel=pel, T=T, S=S, contact=W2, ball=bl, loop=True)
 
 

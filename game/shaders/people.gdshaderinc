@@ -24,10 +24,12 @@ void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
 		col = mix(col, v_b, clamp(t.b * v_m.w, 0.0, 1.0));
 		col = mix(col, vec3(0.012, 0.010, 0.009), t.a * 0.9);
 		col = mix(col, v_a * 1.5 + vec3(0.055, 0.032, 0.024), clamp((v_ao - 1.0) * 4.0, 0.0, 1.0) * 0.7);
-		ro = 0.56 - 0.14 * t.g; sp = 0.42;
+		float pore = texture(face, uv * 9.0).r - 0.5;
+		col *= 1.0 + pore * 0.25;
+		ro = 0.66 - 0.16 * t.g - 0.25 * pore; sp = 0.34;
 	} else if (m == 6) {
 		float r = length(uv);
-		col = mix(vec3(0.045, 0.020, 0.010), vec3(0.60, 0.55, 0.50), smoothstep(0.44, 0.50, r));
+		col = mix(vec3(0.045, 0.020, 0.010), vec3(0.44, 0.40, 0.36), smoothstep(0.44, 0.50, r));
 		col = mix(vec3(0.004), col, smoothstep(0.17, 0.22, r));
 		col = mix(col, vec3(0.9), smoothstep(0.10, 0.05, length(uv - vec2(0.14, 0.17))));
 		ro = 0.10; sp = 0.6;
@@ -42,8 +44,14 @@ void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
 			col = mix(col, vec3(0.80, 0.72, 0.50) * e.b * 2.0, e.g);
 		}
 	} else if (m == 4) {
-		col = v_a * (0.65 + 0.7 * fract(sin(dot(floor(uv * 620.0), vec2(12.99, 78.23))) * 43758.5));
-		ro = 0.72;
+		// cheveux crépus ras : petites boucles serrées, et un dégradé vers la peau au bord (v_ao vaut 0,75 au bord et 1 deux centimètres plus haut)
+		vec2 p = uv * 430.0;
+		vec2 c = floor(p); vec2 f = fract(p) - 0.5;
+		float n = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5);
+		float curl = mix(0.62 + 0.9 * n * (1.0 - dot(f, f) * 2.4), 0.85, clamp(fwidth(p.y) * 0.9 - 0.3, 0.0, 1.0));
+		float edge = smoothstep(0.77, 0.97, v_ao + (n - 0.5) * 0.10);
+		col = mix(v_b * vec3(0.66, 0.70, 0.74), v_a * 1.35 * curl, 0.15 + 0.85 * edge);
+		ro = 0.90; sp = 0.16;
 	} else if (m == 11) {                                // nattes collées : rangs du front vers l'arrière, raies visibles
 		float x = uv.x / 0.0125;
 		float w = abs(fract(x) - 0.5) * 2.0;
@@ -55,5 +63,5 @@ void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
 		col = v_a;
 		ro = m == 9 ? 0.12 : 0.5;
 	}
-	col *= min(v_ao, 1.0);
+	if (m != 4) { col *= min(v_ao, 1.0); }
 }

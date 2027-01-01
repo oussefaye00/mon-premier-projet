@@ -80,7 +80,7 @@ func _multi(mesh: Mesh, cap: int) -> MultiMesh:
 
 
 ## Relit les voitures garées des dalles présentes.
-func set_parked(city: City) -> void:
+func set_parked(city: City, region: Region) -> void:
 	_cars.clear()
 	for id: Vector2i in city.slots:
 		var s: City.Slot = city.slots[id]
@@ -102,8 +102,28 @@ func set_parked(city: City) -> void:
 				_solid[id].add_child(c)
 		if fresh:
 			add_child(_solid[id])
+	for id: Vector2i in region.sectors:
+		var s: Region.Sector = region.sectors[id]
+		var k := id + Vector2i(1000, 1000)
+		var fresh: bool = s.body != null and not _solid.has(k) and not s.cars.is_empty()
+		if fresh:
+			_solid[k] = StaticBody3D.new()
+			_solid[k].collision_layer = 4
+			_solid[k].collision_mask = 0
+		for q: Array in s.cars:
+			var pos := Vector3(q[1], q[2], q[3])
+			_cars.append([q[0], parked_xf(pos, q[4]), q[5], pos])
+			if fresh:
+				var d: Dictionary = data.dims[MODELS[q[0]]]
+				var c := CollisionShape3D.new()
+				c.shape = BoxShape3D.new()
+				c.shape.size = Vector3(d.W, d.H - 0.25, d.L)
+				c.transform = parked_xf(pos, q[4]).translated_local(Vector3(0, d.H * 0.5 + 0.12, 0))
+				_solid[k].add_child(c)
+		if fresh:
+			add_child(_solid[k])
 	for id: Vector2i in _solid.keys():
-		if not city.slots.has(id):
+		if not city.slots.has(id) and not (id.x >= 1000 and region.sectors.has(id - Vector2i(1000, 1000)) and region.sectors[id - Vector2i(1000, 1000)].body):
 			_solid[id].queue_free()
 			_solid.erase(id)
 	_last = Vector3.INF

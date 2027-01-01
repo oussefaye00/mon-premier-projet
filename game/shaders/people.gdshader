@@ -25,7 +25,7 @@ void vertex() {
 	if (m == 1) { v_a = tx(top1); v_b = tx(top2); v_m.yz = vec2(patterns.x, embroidery); }
 	else if (m == 2) { v_a = tx(bot1); v_b = tx(bot2); v_m.y = patterns.y; }
 	else if (m == 3) { v_a = tx(shoe); }
-	else if (m == 4) { v_a = tx(hair); }
+	else if (m == 4) { v_a = tx(hair); v_b = tx(skin); }
 	else if (m == 5) { v_a = tx(head1); v_b = tx(head2); v_m.y = patterns.z; }
 	else if (m == 7) { v_a = vec3(0.86, 0.60, 0.05); }           // mètre de couturière
 	else if (m == 11) { v_a = tx(hair); v_b = tx(skin); }

@@ -385,6 +385,7 @@ func _want() -> void:
 		elif s.body and q > solid_r + 120.0:
 			s.body.queue_free()
 			s.body = null
+			cars_dirty = true
 			s.solid_asked = false
 	# 3. volumes lointains
 	var bw := int(head.grille.bx)
@@ -467,6 +468,7 @@ func _install(j: Job) -> void:
 		var s: Sector = sectors.get(j.id)
 		if s == null:
 			return
+		cars_dirty = true
 		s.body = StaticBody3D.new()           # même vide : le secteur est alors connu comme prêt
 		s.body.collision_layer = 1
 		s.body.collision_mask = 0
@@ -721,7 +723,10 @@ func streets(id: Vector2i) -> Array:
 
 
 ## La rue la plus proche d'un point : {pos, dir, d, name, w, cls}. walk : là où l'on peut poser un piéton.
-func nearest_street(p: Vector3, reach := 300.0, named := false) -> Dictionary:
+const COMFORT := [90.0, 50.0, 0.0, 0.0, 10.0, 35.0, 60.0, 130.0, 250.0, 200.0, 120.0, 250.0]
+
+## main_ : préfère une vraie rue animée, même un peu plus loin.
+func nearest_street(p: Vector3, reach := 300.0, named := false, main_ := false) -> Dictionary:
 	var best := {}
 	var n := ceili(reach / SEC)
 	var c := sec_of(p)
@@ -741,7 +746,7 @@ func nearest_street(p: Vector3, reach := 300.0, named := false) -> Dictionary:
 						var b := w[k + 1]
 						var ab := b - a
 						var q := a + ab * clampf((Vector3(p.x, 0, p.z) - a).dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
-						var l := Vector2(q.x - p.x, q.z - p.z).length()
+						var l: float = Vector2(q.x - p.x, q.z - p.z).length() + (COMFORT[s[1]] if main_ else 0.0)
 						if l < reach:
 							reach = l
 							best = {pos = q, dir = ab.normalized(), d = l, name = s[4], w = s[3], cls = s[1]}

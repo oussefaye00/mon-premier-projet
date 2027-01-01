@@ -313,7 +313,7 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 	elif view.is_finite():                                         # un point de vue choisi, face au monument
 		await drop_at(Vector3(view.x, world.region.h(view.x, view.z), view.z), atan2(p.x - view.x, p.z - view.z))
 	else:
-		var s := world.region.nearest_street(p, 700.0)
+		var s := world.region.nearest_street(p, 700.0, false, true)
 		if s.is_empty():
 			await drop_at(p, 0.0)
 		else:
@@ -321,7 +321,7 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 			if side.dot(p - s.pos) < 0.0:
 				side = -side
 			var q: Vector3 = s.pos + side * (s.w * 0.5 + (1.1 if s.cls < 9 else 0.0))
-			await drop_at(Vector3(q.x, world.region.h(q.x, q.z), q.z), atan2(p.x - q.x, p.z - q.z) if s.d > 2.0 else atan2(s.dir.x, s.dir.z))
+			await drop_at(Vector3(q.x, world.region.h(q.x, q.z), q.z), atan2(p.x - q.x, p.z - q.z) if s.d > 2.0 and s.d < 45.0 else atan2(s.dir.x, s.dir.z))
 	mode = PLAY
 	_busy = false
 	if nm != "":
