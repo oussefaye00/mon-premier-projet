@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqn7nwmk8mef6"
-path.bptc="res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.bptc.ctex"
-path.astc="res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.astc.ctex"
+path="res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/zone_light.png"
-dest_files=["res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.bptc.ctex", "res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.astc.ctex"]
+dest_files=["res://.godot/imported/zone_light.png-428193f97593d265806cdd3582773e95.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

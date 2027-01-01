@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Dakar Life</title>
+<meta name="claude:search" content="Dakar Life, un jeu 3D en monde ouvert jouable dans le navigateur, sur ordinateur et sur téléphone. On marche, on conduit un taxi et on suit une enquête de quartier dans le Plateau de Dakar, reconstruit d'après un plan réel des rues et des bâtiments. Page d'accueil illustrée, bleu nuit et jaune, avec le chargement puis le bouton Jouer. Autres noms : RPG urbain, jeu de taxi, simulation de ville africaine.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0a172b">
+<link rel="icon" href="icone.png">
+<link rel="preload" as="font" type="font/ttf" href="polices/titre.ttf" crossorigin>
+<style>
+@font-face{font-family:Titre;src:url(polices/titre.ttf);font-display:swap}
+@font-face{font-family:Bouton;src:url(polices/bouton.ttf);font-weight:400 800;font-display:swap}
+@font-face{font-family:Texte;src:url(polices/texte.ttf);font-weight:300 900;font-display:swap}
+:root{color-scheme:dark;--nuit:#0a172b;--bleu:#1d62b3;--ciel:#5cb4e6;--jaune:#f7b91c;--rouge:#d8392b;--creme:#fff3da}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--nuit);color:var(--creme);font:17px/1.5 Texte,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+main{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:24px clamp(20px,5vw,72px);overflow-y:auto;touch-action:pan-y;
+ background:linear-gradient(97deg,var(--nuit) 26%,#0a172bd9 42%,#0a172b00 66%),url(accueil.jpg) 74% 62%/cover no-repeat;transition:opacity .7s}
+main>*{max-width:470px;margin:0}
+main.parti{opacity:0;pointer-events:none}
+h1{font:400 clamp(52px,8.4vw,104px)/.95 Titre,Impact,sans-serif;letter-spacing:.01em;white-space:nowrap;color:var(--creme);max-width:none;align-self:flex-start}
+h1 span{display:inline-block;paint-order:stroke fill;-webkit-text-stroke:.07em var(--nuit);text-shadow:.045em .06em 0 var(--rouge)}
+h1 .d{color:var(--jaune)}
+.frise{display:block;height:14px;margin-top:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 14'%3E%3Cpath fill='%23f7b91c' d='M0 14 12 0l12 14z'/%3E%3Cpath fill='%23d8392b' d='M24 14 36 0l12 14z'/%3E%3Cpath fill='%235cb4e6' d='M48 14 60 0l12 14z'/%3E%3Cpath fill='%23fff3da' d='M72 14 84 0l12 14z'/%3E%3C/svg%3E") 0 0/96px 14px}
+.chapitre{font:700 20px/1.3 Bouton,sans-serif}
+button{font:800 24px/1 Bouton,sans-serif;color:#17171d;background:var(--jaune);border:0;border-radius:16px;box-shadow:inset 0 -6px 0 #b8800c;min-height:68px;width:min(330px,100%);padding:4px 26px 10px;cursor:pointer;touch-action:manipulation}
+button:hover{filter:brightness(1.08)}button:active{translate:0 2px}
+button:focus-visible{outline:4px solid var(--creme);outline-offset:3px}
+button small{display:block;font:500 14px/1.2 Texte,sans-serif;margin-top:5px}
+#barre{width:min(330px,100%);min-height:68px;display:flex;flex-direction:column;justify-content:center;gap:9px}
+#barre div{height:18px;border-radius:9px;background:#ffffff2b;overflow:hidden}
+#barre i{display:block;height:100%;width:0;border-radius:9px;background:var(--jaune);transition:width .25s}
+#barre span{font-variant-numeric:tabular-nums}
+.touches{font-size:15px;color:#d6e0ef}
+kbd{font:700 14px/1 Bouton,sans-serif;background:var(--bleu);border-radius:6px;padding:4px 7px 3px;color:#fff}
+.tactile{display:none}
+footer{font-size:13px;line-height:1.45;color:#b3c3da}
+#tourne{display:none;position:fixed;inset:0;background:var(--nuit);place-content:center;justify-items:center;gap:18px;text-align:center;padding:32px;font:700 22px/1.35 Bouton,sans-serif}
+#tourne svg{width:120px;height:120px;animation:tourne 2.4s ease-in-out infinite}
+@keyframes tourne{0%,25%{rotate:0deg}60%,100%{rotate:-90deg}}
+[hidden]{display:none!important}
+@media(pointer:coarse){.tactile{display:block}.clavier{display:none}}
+@media(max-height:470px){main{gap:8px;padding-block:12px}h1{font-size:clamp(40px,14vh,64px)}footer,.touches{font-size:13px}button,#barre{min-height:58px}body{font-size:15px}}
+@media(orientation:portrait){
+ main{justify-content:flex-end;padding-bottom:28px;background:linear-gradient(0deg,var(--nuit) 47%,#0a172b00 63%),url(accueil.jpg) 79% 0/auto 54% no-repeat}
+ h1{font-size:min(17.5vw,96px)}
+ body.joue.doigt #tourne{display:grid}
+}
+@media(orientation:portrait) and (max-height:760px){main{background:linear-gradient(0deg,var(--nuit) 56%,#0a172bd9 74%,#0a172b00 98%),url(accueil.jpg) 79% 0/auto 62% no-repeat}}
+@media(orientation:landscape) and (max-width:960px){main{background:linear-gradient(97deg,var(--nuit) 40%,#0a172be6 55%,#0a172b00 76%),url(accueil.jpg) 82% 62%/cover no-repeat}main>*{max-width:min(470px,56vw)}}
+@media(prefers-reduced-motion:reduce){#tourne svg{animation:none}main,#barre i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="jeu" tabindex="0" aria-label="Dakar Life, fenêtre du jeu"></canvas>
+<main id="accueil">
+ <h1 aria-label="Dakar Life"><span class="d">D</span><span class="d">A</span><span class="d">K</span><span class="d">A</span><span class="d">R</span> <span>L</span><span>I</span><span>F</span><span>E</span><i class="frise"></i></h1>
+ <p class="chapitre">Le carnet · Chapitre 1 : le Plateau</p>
+ <p>Tu arrives à Dakar par le premier train. Ton oncle Ibou, taximan, ne répond plus depuis trois jours.</p>
+ <button id="charger">Charger le jeu<small id="poids">Le Wi-Fi est conseillé</small></button>
+ <div id="barre" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="mot"><div><i id="niveau"></i></div><span id="mot">Préparation…</span></div>
+ <button id="jouer" hidden>Jouer</button>
+ <p class="touches clavier"><kbd>Z</kbd> <kbd>Q</kbd> <kbd>S</kbd> <kbd>D</kbd> ou les flèches pour marcher et conduire, la souris pour regarder, <kbd>E</kbd> pour agir, <kbd>F</kbd> pour monter en voiture, <kbd>Échap</kbd> pour la pause.</p>
+ <p class="touches tactile">Pouce gauche pour marcher, pouce droit pour regarder. Le jeu se joue le téléphone en largeur.</p>
+ <footer>Prototype 0.1, titre de travail : seul le Plateau est construit. Rues et bâtiments d'après © les contributeurs d'OpenStreetMap et Overture Maps Foundation ; toutes les sources sont dans « Crédits et sources ».</footer>
+</main>
+<div id="tourne"><svg viewBox="0 0 24 24" fill="none" stroke="#f7b91c" stroke-width="1.6"><rect x="6.5" y="2" width="11" height="20" rx="2.2"/><path d="M10.5 19.2h3"/></svg>Tourne ton téléphone en largeur.<br>Si l'image ne tourne pas, active la rotation automatique.</div>
+<script src="index.js"></script>
+<script src="chargeur.js"></script>
+</body>
+</html>

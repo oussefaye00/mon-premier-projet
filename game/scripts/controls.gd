@@ -34,6 +34,10 @@ var t_hand := false
 var t_sprint := false
 var t_horn := false
 var bot := {}                       # commandes imposées par les tests automatiques
+var web := OS.has_feature("web")
+var want_mouse := false             # le jeu voudrait diriger la caméra à la souris
+var _seen := {}                     # lettre réellement écrite sur chaque touche, apprise à l'usage
+const AZERTY := {KEY_W: KEY_Z, KEY_A: KEY_Q}
 var _hit := {}
 var _mouse := Vector2.ZERO
 signal pressed(what: String)
@@ -46,7 +50,10 @@ func _ready() -> void:
 			InputMap.add_action(a, 0.3)
 		for k: int in KEYS[a]:
 			var e := InputEventKey.new()
-			e.physical_keycode = k
+			if k == KEY_M:                      # le M change de place d'un clavier à l'autre : on suit la lettre, pas la position
+				e.keycode = k
+			else:
+				e.physical_keycode = k
 			InputMap.action_add_event(a, e)
 		if PAD.has(a):
 			var j := InputEventJoypadButton.new()
@@ -56,14 +63,19 @@ func _ready() -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_mouse += e.relative
+	if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or web and want_mouse and e.button_mask != 0:          # page qui refuse la capture : on regarde en glissant
+			_mouse += e.relative
+	elif web and want_mouse and e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED             # un navigateur ne l'accepte que pendant un clic
 	if e is InputEventScreenTouch and e.pressed:
 		touch = true
 		gamepad = false
 	elif e is InputEventKey:
 		touch = false
 		gamepad = false
+		if e.physical_keycode != KEY_NONE and e.keycode != KEY_NONE:
+			_seen[e.physical_keycode] = e.keycode
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.4):
 		touch = false
 		gamepad = true
@@ -136,5 +148,11 @@ func key(a: String) -> String:
 	if gamepad:
 		return {jump = "A", act = "X", ride = "Y", cam = "R3", map = "BACK", book = "↑", pause = "START", horn = "L3", sprint = "B", brake = "RB"}.get(a, "")
 	var k: int = KEYS[a][0]
-	var s := OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(k) if DisplayServer.get_name() != "headless" else k)
+	var shown: int = _seen.get(k, k)
+	if k != KEY_M and not _seen.has(k):
+		if OS.has_feature("pc") and DisplayServer.get_name() != "headless":
+			shown = DisplayServer.keyboard_get_keycode_from_physical(k)
+		elif OS.get_locale_language() == "fr":
+			shown = AZERTY.get(k, k)
+	var s := OS.get_keycode_string(shown if k != KEY_M else k)
 	return {"Space": "Espace", "Shift": "Maj", "Escape": "Échap", "Tab": "Tab", "": OS.get_keycode_string(k)}.get(s, s)

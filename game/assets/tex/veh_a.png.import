@@ -3,26 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3da7vso5a04c"
-path.bptc="res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.bptc.ctex"
-path.astc="res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.astc.ctex"
+path="res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/veh_a.png"
-dest_files=["res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.bptc.ctex", "res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.astc.ctex"]
+dest_files=["res://.godot/imported/veh_a.png-db7e724ff84abc8f0db77ed8aad130ca.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=1.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

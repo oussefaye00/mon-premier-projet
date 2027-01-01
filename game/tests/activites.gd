@@ -1,12 +1,12 @@
 extends "res://tests/bot.gd"
 ## Essaie pour de vrai chaque activité hors histoire principale.
 ## godot --headless --fixed-fps 60 -s res://tests/activites.gd -- <partie> [bavard]
-## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue, eau, portes, halle
+## parties : cafe, taxi, evenements, photos, dette, location, commerces, repos, rue, eau, portes, halle, reseau
 
 func run() -> void:
 	await g.new_game("Awa")
 	g.hero.person.name = "Test"
-	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue", "eau", "portes", "halle"]
+	var all := ["cafe", "taxi", "evenements", "photos", "dette", "location", "commerces", "repos", "rue", "eau", "portes", "halle", "reseau"]
 	for k in OS.get_cmdline_user_args():
 		if k in all:
 			await call("_" + k)
@@ -598,6 +598,58 @@ func _halle() -> void:
 	check(await walk(best.people[0].pos, 1.9, 40.0), "rejoindre un étal de la halle")
 	await press("Acheter")
 	check(await until(func() -> bool: return g.mode == Game.PANEL, 3.0), "l'étal est ouvert")
+
+
+func _reseau() -> void:
+	await _later(Story.TAXI + Vector3(1.6, 0, 1.0))
+	await press("Conduire", "ride")
+	await until(func() -> bool: return g.ride != null, 4.0)
+	# comme dans un navigateur à la connexion lente : les dalles arrivent une par une, dans l'ordre où le jeu les réclame
+	var city := g.world.city
+	var got := {}
+	var asked: Array[String] = []
+	for id: Vector2i in city.slots:
+		got[city.file_of(1, id)] = true
+		if city.slots[id].state == 2:
+			got[city.file_of(2, id)] = true
+	city.there = func(f: String) -> bool:
+		if not got.has(f) and not f in asked:
+			asked.append(f)
+		return got.has(f)
+	var m := {n = 0, every = 330, late = 0, holds = 0, low = 0.0, was = false, v = 0.0, back = 1.0}
+	var feed := func() -> void:
+		m.n += 1
+		if m.n % int(m.every) == 0 and not asked.is_empty():
+			got[asked.pop_front()] = true
+		if g.ride:
+			m.low = minf(m.low, g.ride.global_position.y - Story.TAXI.y)
+			if g._late and not m.was:
+				m.holds += 1
+				m.v = (g.ride._kept[0] as Vector3).length() if g.ride._kept.size() else 0.0
+			elif m.was and not g._late and m.v > 3.0:
+				m.back = minf(m.back, g.ride.linear_velocity.length() / m.v)
+		m.late += 1 if g._late else 0
+		m.was = g._late
+	physics_frame.connect(feed)
+	var life := g.state.health
+	check(await drive(g.story._kerb(Story.CATH), 7.0, 900.0), "traverser le Plateau en taxi malgré une connexion très lente")
+	check(m.holds > 0, "le jeu a dû attendre un quartier (%d fois, %.0f s en tout)" % [m.holds, m.late / 60.0])
+	check(m.back > 0.8, "le taxi repart avec son élan (%.0f %%)" % (m.back * 100.0))
+	check(absf(g.state.health - life) < 0.05, "l'attente ne compte pas comme un choc (santé %.2f → %.2f)" % [life, g.state.health])
+	# à pied, droit vers une dalle absente : il attend au bord, et peut repartir dans l'autre sens
+	await until(func() -> bool:
+		g.controls.bot = {move = Vector2.ZERO, sprint = false, brake = 1.0 if g.ride.fwd_speed > 0.5 else 0.0, gas = 0.0, steer = 0.0, hand = true}
+		return absf(g.ride.fwd_speed) < 0.3, 8.0)
+	await press("Descendre", "ride")
+	if not check(await until(func() -> bool: return g.ride == null, 4.0), "descendre du taxi"):
+		return
+	# puis en voyage instantané vers un quartier jamais vu
+	m.every = 12
+	await g.drop_at(Vector3(300, 0, -60), 0.0)
+	await frames(20)
+	check(city.is_near(g.hero.global_position) and g.hero.is_on_floor(), "voyager vers un quartier pas encore arrivé pose le joueur sur le sol")
+	physics_frame.disconnect(feed)
+	city.there = Callable()
 
 
 func _portes() -> void:

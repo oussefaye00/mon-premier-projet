@@ -3,26 +3,24 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://inn7oyt8vkh0"
-path.bptc="res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.bptc.ctexarray"
-path.astc="res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.astc.ctexarray"
+path="res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.ctexarray"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/facade_a.png"
-dest_files=["res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.bptc.ctexarray", "res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.astc.ctexarray"]
+dest_files=["res://.godot/imported/facade_a.png-3b02df9f80933186d455f64b3de278aa.ctexarray"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=4.0
 compress/hdr_compression=1
 compress/channel_pack=1
 mipmaps/generate=true

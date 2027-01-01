@@ -244,6 +244,9 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 	var dodge := 0                                 # images restantes pendant lesquelles on contourne
 	var side := 1.0
 	while n > 0 and g.ride == r:
+		if g._late:                                # le quartier se charge : le jeu retient la voiture, le conducteur patiente
+			await frames(1)
+			continue
 		n -= 1
 		var p := r.global_position
 		var left := Vector2(p.x - to.x, p.z - to.z).length()

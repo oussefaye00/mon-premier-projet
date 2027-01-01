@@ -33,17 +33,45 @@ var _mask_img: Image
 var _mask_tex: ImageTexture
 var _threaded := not OS.has_feature("web")
 var loads := 0
+## Dit si le fichier d'une dalle est déjà là. Sans réponse, il l'est toujours : dans l'application, toute la ville est sur le téléphone.
+var there := Callable()
+var _net: JavaScriptObject            # dans un navigateur, la page web télécharge les dalles au fil du jeu
+var _net_at := Vector2i(-99, -99)
 
 
 func _ready() -> void:
 	_mask_img = Image.create(NX + 2, NY + 2, false, Image.FORMAT_R8)
 	_mask_tex = ImageTexture.create_from_image(_mask_img)
+	if OS.has_feature("web"):
+		_net = JavaScriptBridge.get_interface("Ville")
+		if _net:
+			there = func(f: String) -> bool: return FileAccess.file_exists(f)
 	_materials()
 	_far()
 
 
 static func tile_of(p: Vector3) -> Vector2i:
 	return Vector2i(int(floor((p.x - WEST) / TILE)), int(floor((-p.z - SOUTH) / TILE)))
+
+
+func file_of(kind: int, id: Vector2i) -> String:
+	return "%s/%s_%d_%d.res" % ["/tmp/ville" if _net else "res://assets/tiles", "m" if kind == 1 else "n", id.x, id.y]
+
+
+func by_net() -> bool:
+	return _net != null
+
+
+## Le menu est à l'écran : la page web peut lever son rideau.
+func opened() -> void:
+	if _net:
+		_net.pret()
+
+
+## Le sol détaillé est-il en place sous ce point ? Hors de la zone, il n'y a rien à attendre.
+func ready_at(p: Vector3) -> bool:
+	var id := tile_of(p)
+	return id.x < 0 or id.y < 0 or id.x >= NX or id.y >= NY or is_near(p)
 
 
 static func rect_dist(id: Vector2i, p: Vector3) -> float:
@@ -148,6 +176,9 @@ func step(sync := false) -> bool:
 	var bid := Vector2i.ZERO
 	var kind := 0
 	var p := focus + ahead
+	if _net and tile_of(focus) != _net_at:
+		_net_at = tile_of(focus)
+		_net.at(_net_at.x, _net_at.y)
 	for i in NX:
 		for j in NY:
 			var id := Vector2i(i, j)
@@ -156,7 +187,7 @@ func step(sync := false) -> bool:
 			if s == null:
 				if d < mid_r:
 					var c := minf(d, rect_dist(id, p))
-					if c < best:
+					if c < best and (not there.is_valid() or there.call(file_of(1, id))):
 						best = c; bid = id; kind = 1
 			else:
 				if d > mid_r + 50.0:
@@ -172,11 +203,11 @@ func step(sync := false) -> bool:
 					_vis(s, true)
 				elif s.state == 1 and minf(d, rect_dist(id, p)) < near_r:
 					var c := minf(d, rect_dist(id, p)) - 30.0
-					if c < best:
+					if c < best and (not there.is_valid() or there.call(file_of(2, id))):
 						best = c; bid = id; kind = 2
 	if kind == 0:
 		return false
-	_pending = "res://assets/tiles/%s_%d_%d.res" % ["m" if kind == 1 else "n", bid.x, bid.y]
+	_pending = file_of(kind, bid)
 	_pending_id = bid
 	if _threaded:
 		ResourceLoader.load_threaded_request(_pending, "", false, ResourceLoader.CACHE_MODE_IGNORE)

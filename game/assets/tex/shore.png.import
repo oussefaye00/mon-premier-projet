@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfo8rhe3nx2xw"
-path.bptc="res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.bptc.ctex"
-path.astc="res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.astc.ctex"
+path="res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/shore.png"
-dest_files=["res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.bptc.ctex", "res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.astc.ctex"]
+dest_files=["res://.godot/imported/shore.png-c0fc3491106c7c85e34739fd858e566c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

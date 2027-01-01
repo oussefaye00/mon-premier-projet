@@ -3,26 +3,24 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c461plpt8gcgc"
-path.bptc="res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.bptc.ctex"
-path.astc="res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.astc.ctex"
+path="res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/outer_ground.jpg"
-dest_files=["res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.bptc.ctex", "res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.astc.ctex"]
+dest_files=["res://.godot/imported/outer_ground.jpg-59b19a5e53d33b3db910c2215afd1dea.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/rdo_quality_loss=1.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0

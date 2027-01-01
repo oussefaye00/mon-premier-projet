@@ -59,6 +59,7 @@ var _mass4 := 295.0
 var _k := 23500.0
 var _c := 2300.0
 var _shock := 0.0
+var _kept: Array[Vector3] = []        # élan gardé pendant que le quartier se charge
 const REST := 0.34
 signal shocked(strength: float, other: Object)
 
@@ -226,9 +227,23 @@ func place(p: Vector3, yaw: float) -> void:
 	angular_velocity = Vector3.ZERO
 	_last_v = Vector3.ZERO
 	_hold = Vector3.INF
+	_kept.clear()
 	_comp = [0.12, 0.12, 0.12, 0.12]
 	steer = 0.0
 	reset_physics_interpolation()
+
+
+## Le sol devant n'est pas encore chargé : on suspend le véhicule, puis il repart avec son élan.
+func suspend(on: bool) -> void:
+	if on and _kept.is_empty():
+		_kept.assign([linear_velocity, angular_velocity])
+		freeze = true
+	elif not on and not _kept.is_empty():
+		freeze = false
+		linear_velocity = _kept[0]
+		angular_velocity = _kept[1]
+		_last_v = _kept[0]
+		_kept.clear()
 
 
 ## Monte à bord : on passe au modèle avec habitacle.
@@ -243,6 +258,7 @@ func board(p: Person) -> void:
 
 
 func leave() -> void:
+	suspend(false)
 	driving = false
 	throttle = 0.0
 	braking = 0.0
@@ -299,6 +315,8 @@ func exit_spot(world: World) -> Variant:
 
 
 func _physics_process(dt: float) -> void:
+	if not _kept.is_empty():
+		return
 	var s: Dictionary = SPEC[model]
 	var b := global_transform.basis
 	var f := b.z

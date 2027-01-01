@@ -3,21 +3,19 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://cplu22iup602j"
-path.bptc="res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.bptc.ctexarray"
-path.astc="res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.astc.ctexarray"
+path="res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.ctexarray"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/tex/ground_a.png"
-dest_files=["res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.bptc.ctexarray", "res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.astc.ctexarray"]
+dest_files=["res://.godot/imported/ground_a.png-df84eab0edf432139e6993de25dc1acf.ctexarray"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

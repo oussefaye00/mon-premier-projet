@@ -14,7 +14,10 @@ var cam: Camera3D
 var focus := Vector3.ZERO
 var level := 1
 var running := true
-var rain_fx: GPUParticles3D
+var soft := 1.0:                      # part des points calculés quand le téléphone ne suit plus, même au réglage le plus léger
+	set(v):
+		soft = v
+		_resolution()
 var _q: Dictionary
 signal quality_changed(level: int)
 
@@ -43,6 +46,7 @@ func _ready() -> void:
 	crowd.ground = ground_y
 	add_child(crowd)
 	set_level(level)
+	get_tree().root.size_changed.connect(_resolution)
 
 
 func set_level(l: int) -> void:
@@ -63,11 +67,17 @@ func set_level(l: int) -> void:
 	crowd.far_d = [70.0, 90.0, 110.0][level]
 	if is_inside_tree():
 		var v := get_viewport()
-		v.scaling_3d_scale = _q.scale
+		_resolution()
 		v.msaa_3d = Viewport.MSAA_2X if _q.msaa > 0 else Viewport.MSAA_DISABLED
 	if cam:
 		cam.far = _q.far
 	quality_changed.emit(level)
+
+
+func _resolution() -> void:
+	if is_inside_tree():
+		var v := get_tree().root
+		v.scaling_3d_scale = minf(_q.scale, _q.lines / maxf(v.size.y, 1.0)) * soft
 
 
 ## Hauteur du sol sous un point (sol, trottoir, marche), NAN si rien n'est chargé.

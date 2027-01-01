@@ -73,7 +73,7 @@ func begin() -> void:
 	place()
 	g.hud.announce("Le carnet", "Chapitre 1 · Le Plateau", Ui.YELLOW, 5.0)
 	var c := g.controls
-	g.hud.tip("Pouce gauche pour marcher, pouce droit pour regarder. Le point rouge indique où aller." if c.touch else "%s %s %s %s pour marcher, la souris pour regarder, %s pour courir." % [c.key("up"), c.key("left"), c.key("down"), c.key("right"), c.key("sprint")], "touch_app" if c.touch else "directions_walk", 9.0)
+	g.hud.tip("Pouce gauche pour marcher, pouce droit pour regarder. Le point rouge indique où aller." if c.touch else "%s %s %s %s pour marcher, la souris pour regarder%s, %s pour courir." % [c.key("up"), c.key("left"), c.key("down"), c.key("right"), " (clique d'abord dans l'image)" if c.web else "", c.key("sprint")], "touch_app" if c.touch else "directions_walk", 9.0)
 
 
 func restore() -> void:

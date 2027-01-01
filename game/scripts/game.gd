@@ -45,12 +45,18 @@ var _sand: Image
 var _fps := []
 var _fps_t := 0.0
 var _auto_up := 0
+var _slow := 0
 var _menu_t := 0.0
 var _hit_cool := 0.0
 var _greeted := {}
 var _safe := Vector3.ZERO
 var _busy := false
 var _hold := Vector3.INF             # quartier en cours de chargement pendant un voyage
+var _late := false                   # le sol n'est pas prêt devant le joueur : on attend
+var _late_v := Vector3.ZERO
+var _mouse_in := false
+var _mouse_ask := false
+var _mouse_t := 0.0
 var _dry: Array[Transform3D] = []    # deux dernières positions du véhicule, les quatre roues au sol
 var _dry_t := 0.0
 var _tune_t := 0.0
@@ -83,6 +89,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_boot()
 	menus.home()
+	world.city.opened()
 	await fade_in()
 
 
@@ -234,12 +241,46 @@ func bring(p: Vector3, fill := true) -> void:
 	var t := Time.get_ticks_msec()
 	_hold = p
 	world.focus = p
-	while world.city.settle(p, 60) < 1.0 and Time.get_ticks_msec() - t < 40000:
+	hero.set_physics_process(false)               # le sol qu'il quitte va disparaître : il ne tombe pas pendant le voyage
+	while true:
+		var k := world.city.settle(p, 60)
+		var ms := Time.get_ticks_msec() - t
+		if k >= 1.0 or ms > 40000 and not world.city.by_net():
+			break
+		if world.city.by_net() and ms > 1500:         # navigateur : tout dépend de la connexion
+			_fade_label.add_theme_font_size_override("font_size", 46)
+			_fade_label.text = "Le quartier arrive… %d %%" % int(k * 100.0) + ("\nVérifie ta connexion Internet." if ms > 30000 else "")
 		await get_tree().process_frame
 	for i in 3:
 		await get_tree().physics_frame
+	hero.set_physics_process(hero.active)
 	if fill:
 		world.arrive(p)
+
+
+## Filet de sécurité : si le sol devant le joueur n'est pas encore chargé (réseau ou stockage lent), le jeu attend au lieu de le laisser tomber.
+func _ground(p: Vector3, v: Vector3) -> void:
+	var late := false
+	if _late:                                     # à l'arrêt forcé, on juge sur l'élan d'avant ; à pied, changer de direction libère
+		v = _late_v
+		var m := controls.move
+		if ride == null and (Vector3(cos(rig.yaw), 0, -sin(rig.yaw)) * m.x + Vector3(-sin(rig.yaw), 0, -cos(rig.yaw)) * m.y).dot(v) < 0.1:
+			v = Vector3.ZERO
+	if room == "" and not _busy and _hold == Vector3.INF:
+		late = not (world.city.ready_at(p) and world.city.ready_at(p + v * 0.45) and world.city.ready_at(p + v * 0.9))
+	if late:
+		hud.tip("Le quartier se charge…", "map", 0.5)
+	if late == _late:
+		return
+	_late = late
+	_late_v = v
+	if ride:
+		ride.suspend(late)
+	elif hero.active:
+		hero.speed = 0.0
+		hero.velocity = Vector3.ZERO
+		hero.person.speed = 0.0
+		hero.set_physics_process(not late)
 
 
 ## Le voyage est fini : la ville se charge de nouveau autour du joueur.
@@ -354,6 +395,7 @@ func _changed(what: String, d: float) -> void:
 
 func _wipe() -> void:
 	playing = false
+	_late = false
 	if room != "":
 		rooms.leave(true)
 	ride = null
@@ -435,7 +477,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_CLOSE_REQUEST: quit()
 		NOTIFICATION_WM_GO_BACK_REQUEST: menus.back()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
-			if playing and mode == PLAY and not bot and OS.has_feature("mobile"):
+			if playing and mode == PLAY and not bot and (OS.has_feature("mobile") or OS.has_feature("web")):
 				save(true)
 				menus.pause()
 
@@ -608,6 +650,7 @@ func _play(dt: float) -> void:
 	else:
 		world.city.ahead = hero.velocity * 1.4
 	world.light.paused = mode in [TALK, PANEL] or not playing
+	_ground(p, v)
 	_surround(p, v)
 	_body(dt)
 	_inputs(dt)
@@ -643,7 +686,7 @@ func _play(dt: float) -> void:
 			_dry.append(ride.global_transform)
 			if _dry.size() > 2:
 				_dry.pop_front()
-	if room == "" and p.y < -0.9 and not _busy:
+	if room == "" and p.y < -0.9 and not _busy and _hold == Vector3.INF:
 		_soaked()
 
 
@@ -781,7 +824,10 @@ func _inputs(_dt: float) -> void:
 	controls.enabled = free or mode == PHOTO
 	var grab := (mode == PLAY or mode == PHOTO) and not controls.touch and not bot
 	var want := Input.MOUSE_MODE_CAPTURED if grab else Input.MOUSE_MODE_VISIBLE
-	if Input.mouse_mode != want and DisplayServer.get_name() != "headless":
+	controls.want_mouse = grab
+	if controls.web:
+		_web_mouse(grab)
+	elif Input.mouse_mode != want and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = want
 	if not free:
 		if mode == PHOTO:
@@ -817,6 +863,32 @@ func _inputs(_dt: float) -> void:
 			sound.play("klaxon_moto" if ride.model == "moto" else "klaxon", -3.0)
 			_horn = sound._pool[(sound._next + 9) % 10]
 			_shoo()
+
+
+## Un navigateur ne prête la souris qu'après un clic, et la touche Échap la lui rend : on en profite pour ouvrir la pause.
+func _web_mouse(grab: bool) -> void:
+	var on := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if not grab:
+		if on:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_mouse_in = false
+		_mouse_ask = false
+		return
+	if _mouse_in and not on and mode == PLAY:
+		_mouse_in = false
+		menus.pause()
+		return
+	_mouse_in = on
+	if not _mouse_ask:
+		_mouse_ask = true
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if on or controls.look != Vector2.ZERO:
+		_mouse_t = -1e9
+	else:
+		_mouse_t += get_process_delta_time()
+		if _mouse_t > 9.0:
+			_mouse_t = -1e9
+			hud.tip("Clique dans l'image, puis bouge la souris pour regarder autour de toi.", "touch_app", 7.0)
 
 
 ## Le klaxon écarte les passants devant le véhicule.
@@ -1103,9 +1175,15 @@ func landmarks() -> Array:
 
 # ---------- qualité automatique ----------
 func _quality(dt: float) -> void:
-	if Prefs.quality >= 0 or bot or mode == FADE or _busy:
+	if Prefs.quality >= 0 or bot:
+		return
+	if mode == FADE or _busy or _late:               # un chargement n'est pas une panne : on ne juge que quatre secondes après
+		_fps.clear()
+		_fps_t = -4.0
 		return
 	_fps_t += dt
+	if _fps_t < 0.0:
+		return
 	_fps.append(dt)
 	if _fps_t < 6.0:
 		return
@@ -1113,9 +1191,18 @@ func _quality(dt: float) -> void:
 	var worst: float = _fps[int(_fps.size() * 0.85)]
 	_fps.clear()
 	_fps_t = 0.0
-	if worst > 1.0 / 25.0 and world.level > 0:
+	if worst <= 1.0 / 25.0:
+		_slow = 0
+		if worst < 1.0 / 52.0 and world.level < Quality.guess() + 1 and world.level < 2 and _auto_up < 2:
+			_auto_up += 1
+			world.set_level(world.level + 1)
+		return
+	_slow += 1
+	if _slow < 2:                                    # deux mesures lentes de suite avant de changer quoi que ce soit
+		return
+	_slow = 0
+	if world.level > 0:
 		world.set_level(world.level - 1)
 		_auto_up = 99
-	elif worst < 1.0 / 52.0 and world.level < Quality.guess() + 1 and world.level < 2 and _auto_up < 2:
-		_auto_up += 1
-		world.set_level(world.level + 1)
+	elif world.soft > 0.75:                          # déjà au plus léger : on calcule moins de points
+		world.soft -= 0.15
