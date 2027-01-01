@@ -67,6 +67,28 @@ func _cafe() -> void:
 	g.jobs.start_cafe()
 	g.jobs.cancel("Essai")
 	check(g.jobs.job.is_empty() and not g.state.has("gobelets"), "une livraison annulée ne laisse rien")
+	# la nuit, sous la pluie, avec peu de passants : les clients attendus sont quand même là, même si on les regarde
+	await g.drop_at(Story.COUMBA + Vector3(4.0, 0, 3.6), 0.0)
+	var hour := g.state.hour
+	var level := g.world.level
+	g.world.set_level(0)
+	g.state.hour = 22.6
+	g.world.light.hour = 22.6
+	g.world.crowd.hour = 22.6
+	g.world.crowd.rain = 0.9
+	if check(g.jobs.start_cafe(), "on peut livrer le soir"):
+		var there := 0
+		for t: Crowd.Place in g.jobs.job.left.duplicate():
+			await g.drop_at(t.pos + Vector3(30, 0, 30), 0.0)
+			for k in 60:                         # le regard reste posé sur l'endroit
+				g.rig.yaw = atan2(g.at().x - t.pos.x, g.at().z - t.pos.z)
+				g.world.crowd.rain = 0.9
+				await frames(1)
+			there += 1 if t.live and not t.people.is_empty() else 0
+		check(there == 3, "les trois clients du soir sont là (%d)" % there)
+		g.jobs.cancel("Essai")
+	g.world.set_level(level)
+	g.state.hour = hour
 
 
 # ---------- taxi ----------

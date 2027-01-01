@@ -467,7 +467,9 @@ func populate(first := false) -> void:
 		for j in range(c.y - 3, c.y + 4):
 			for p: Place in _pgrid.get(Vector2i(i, j), []):
 				var g := p.pos.distance_to(focus)
-				if g < 70.0 and not p.live and _open(p) and (first or g > 48.0 or not _seen(p.pos)):
+				if g < 78.0 and not p.live and keep.has(p.id) and not reserved.has(p.id):
+					_fill(p)                         # quelqu'un que le joueur doit retrouver est toujours là : ni quota ni regard
+				elif g < 70.0 and not p.live and _open(p) and (first or g > 48.0 or not _seen(p.pos)):
 					near.append([g, p])
 				elif p.live and (g > 88.0 or not _open(p) and not _seen(p.pos)):
 					_empty(p)

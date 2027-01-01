@@ -171,7 +171,7 @@ func start_cafe() -> bool:
 	var from := g.at()
 	for p in c.places:
 		var d := p.pos.distance_to(from)
-		if d > 35.0 and d < 330.0 and not c.reserved.has(p.id) and p.kind in [Crowd.BENCH, Crowd.KIOSK, Crowd.SHELTER, Crowd.MAT, Crowd.FRUIT, Crowd.CLOTH, Crowd.SHACK]:
+		if d > (35.0 if p.live else 55.0) and d < 330.0 and not c.reserved.has(p.id) and p.kind in [Crowd.BENCH, Crowd.KIOSK, Crowd.SHELTER, Crowd.MAT, Crowd.FRUIT, Crowd.CLOTH, Crowd.SHACK]:
 			list.append(p)
 	if list.size() < 3:
 		return false

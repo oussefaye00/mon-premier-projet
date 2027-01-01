@@ -328,6 +328,7 @@ func drive(to: Vector3, reach := 5.0, seconds := 420.0, top := 10.5) -> bool:
 						for o in r.get_colliding_bodies():
 							print("       touche ", o.name, " ", o.collision_layer, " ", o.global_position.snappedf(0.1))
 						_around(r.global_transform, 14.0)
+						_queue(r.global_transform)
 			else:
 				wait = 0
 			where = r.global_position
@@ -363,6 +364,49 @@ func _around(x: Transform3D, far: float) -> void:
 		var u: Vector3 = x.affine_inverse() * (o.xf as Transform3D).origin
 		if u.length() < far:
 			print("       voiture %s à %.1f / %.1f, voie %d (%d) s %.1f / %.1f, v %.1f, attend %.1f, %s" % [Fleet.MODELS[o.model], u.x, u.z, o.lane, g.world.roads.kind[o.lane], o.s, g.world.roads.lane_len[o.lane], o.v, o.wait, o.why])
+
+
+## Remonte une file d'attente jusqu'à la voiture de tête, et dit ce que chacune attend.
+func _queue(x: Transform3D) -> void:
+	var R := g.world.roads
+	var cars := g.world.traffic.cars
+	var c: Traffic.Car = null
+	var near := 16.0
+	for o in cars:
+		var u: Vector3 = x.affine_inverse() * o.xf.origin
+		if absf(u.x) < 2.2 and u.z > 0.0 and u.z < near:
+			near = u.z
+			c = o
+	var done: Array = []
+	while c and not c in done and done.size() < 14:
+		done.append(c)
+		print("       file : %s voie %d s %.1f/%.1f v %.1f attend %.0f, %s %d, droits %s, suite %s, en %s" % [Fleet.MODELS[c.model], c.lane, c.s, R.lane_len[c.lane], c.v, c.wait, c.why, c.by, c.grants, c.plan, c.xf.origin.snappedf(0.1)])
+		var n: Traffic.Car = null
+		var d := 1e9
+		for o in cars:
+			if o == c:
+				continue
+			if c.why == "file":
+				var e := 1e9
+				if o.lane == c.lane and o.s > c.s:
+					e = o.s - c.s
+				elif o.lane in c.plan:
+					e = R.lane_len[c.lane] - c.s + o.s + 30.0 * c.plan.find(o.lane)
+				elif o.xf.origin.distance_to(c.xf.origin) < 12.0 and (c.xf.affine_inverse() * o.xf.origin).z > 0.0:
+					e = 500.0 + o.xf.origin.distance_to(c.xf.origin)
+				if e < d:
+					d = e
+					n = o
+			elif c.why == "sortie pleine" and o.lane == c.by and o.s < d:
+				d = o.s
+				n = o
+			elif c.why == "priorite" and (o.lane == c.by or c.by in o.grants):
+				n = o
+		if c.why == "pieton":
+			for o in g.world.crowd.peds:
+				if o.on_cross >= 0 and o.pos.distance_to(c.xf.origin) < 16.0:
+					print("       file : piéton passage %d s %.1f/%.1f v %.2f mode %d attend %.1f en %s" % [o.on_cross, o.s, R.ped_len[o.link], o.v, o.mode, o.wait, o.pos.snappedf(0.1)])
+		c = n
 
 
 ## Distance libre devant le véhicule (autres voitures et passants).
