@@ -1,0 +1,1466 @@
+[
+{
+"n": "Palais de la République",
+"x": -103,
+"y": -566,
+"f": "monument",
+"v": [
+-111,
+-484
+]
+},
+{
+"n": "Place de l'Indépendance",
+"x": -149,
+"y": 668,
+"f": "monument"
+},
+{
+"n": "Gare de Dakar (TER)",
+"x": -177,
+"y": 731,
+"f": "gare"
+},
+{
+"n": "Marché Kermel",
+"x": 90,
+"y": 520,
+"f": "marché"
+},
+{
+"n": "Marché Sandaga",
+"x": -560,
+"y": 420,
+"f": "marché"
+},
+{
+"n": "Cathédrale du Souvenir africain",
+"x": -380,
+"y": -270,
+"f": "culte"
+},
+{
+"n": "Grand Théâtre national",
+"x": -505,
+"y": 1084,
+"f": "culture",
+"v": [
+-420,
+1022
+]
+},
+{
+"n": "Musée des Civilisations noires",
+"x": -444,
+"y": 1025,
+"f": "culture",
+"v": [
+-398,
+942
+]
+},
+{
+"n": "Musée Théodore Monod (IFAN)",
+"x": -674,
+"y": -639,
+"f": "culture"
+},
+{
+"n": "Ancien palais de justice, Cap Manuel",
+"x": -151,
+"y": -1922,
+"f": "monument"
+},
+{
+"n": "Embarcadère de Gorée",
+"x": 93,
+"y": 572,
+"f": "port"
+},
+{
+"n": "Grande Mosquée de Dakar",
+"x": -1149,
+"y": 979,
+"f": "culte",
+"v": [
+-1072,
+957
+]
+},
+{
+"n": "Mosquée omarienne",
+"x": -1827,
+"y": 506,
+"f": "culte",
+"v": [
+-1880,
+512
+]
+},
+{
+"n": "Mosquée Massalikoul Djinane",
+"x": -1777,
+"y": 3526,
+"f": "culte",
+"v": [
+-1760,
+3436
+]
+},
+{
+"n": "Mosquée de la Divinité",
+"x": -6264,
+"y": 5200,
+"f": "culte",
+"v": [
+-6256,
+5158
+]
+},
+{
+"n": "Monument de la Renaissance africaine",
+"x": -6746,
+"y": 5921,
+"f": "monument",
+"v": [
+-6610,
+5868
+]
+},
+{
+"n": "Phare des Mamelles",
+"x": -7457,
+"y": 6086,
+"f": "monument",
+"v": [
+-7440,
+6072
+]
+},
+{
+"n": "Cinéma Pathé Dakar",
+"x": -4802,
+"y": 4306,
+"f": "culture",
+"v": [
+-4792,
+4216
+]
+},
+{
+"n": "Sea Plaza",
+"x": -4554,
+"y": 2717,
+"f": "marché"
+},
+{
+"n": "Université Cheikh Anta Diop",
+"x": -3454,
+"y": 1986,
+"f": "culture"
+},
+{
+"n": "Place de la Nation (Obélisque)",
+"x": -1447,
+"y": 2794,
+"f": "monument",
+"v": [
+-1432,
+2752
+]
+},
+{
+"n": "Stade Léopold Sédar Senghor",
+"x": -2074,
+"y": 8589,
+"f": "sport",
+"v": [
+-2074,
+8375
+]
+},
+{
+"n": "Stade Demba Diop",
+"x": -2786,
+"y": 4630,
+"f": "sport",
+"v": [
+-2590,
+4605
+]
+},
+{
+"n": "Stade Iba Mar Diop",
+"x": -1602,
+"y": 1137,
+"f": "sport"
+},
+{
+"n": "Stade Abdoulaye Wade",
+"x": 24890,
+"y": 6716,
+"f": "sport",
+"v": [
+24972,
+6420
+]
+},
+{
+"n": "Centre de conférences de Diamniadio",
+"x": 25505,
+"y": 7640,
+"f": "culture"
+},
+{
+"n": "Parc de Hann",
+"x": -119,
+"y": 6371,
+"f": "nature"
+},
+{
+"n": "Grande Niaye (Technopole)",
+"x": 2900,
+"y": 9350,
+"f": "nature"
+},
+{
+"n": "Lac Rose",
+"x": 22431,
+"y": 17577,
+"f": "nature"
+},
+{
+"n": "Ancien aéroport de Yoff",
+"x": -5488,
+"y": 7814,
+"f": "gare"
+},
+{
+"n": "Maison des Esclaves, Gorée",
+"x": 3724,
+"y": -219,
+"f": "monument",
+"v": [
+3699,
+-249
+]
+},
+{
+"n": "Fort d'Estrées, Gorée",
+"x": 3455,
+"y": 72,
+"f": "monument"
+},
+{
+"n": "Gare des Baux Maraîchers",
+"x": 3291,
+"y": 7905,
+"f": "gare"
+},
+{
+"n": "Gare routière Petersen",
+"x": -1040,
+"y": 696,
+"f": "gare"
+},
+{
+"n": "Péage de Rufisque",
+"x": 16225,
+"y": 8203,
+"f": "gare"
+},
+{
+"n": "Arrondissement de Bambylor",
+"x": 23091,
+"y": 17143,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Diamniadio",
+"x": 28298,
+"y": 4273,
+"f": "quartier"
+},
+{
+"n": "Tivaouane Peulh-Niaga",
+"x": 19974,
+"y": 17331,
+"f": "commune"
+},
+{
+"n": "Diamniadio",
+"x": 26790,
+"y": 6904,
+"f": "commune"
+},
+{
+"n": "Arrondissement de Sangalkam",
+"x": 21627,
+"y": 10709,
+"f": "quartier"
+},
+{
+"n": "Bambylor",
+"x": 27045,
+"y": 16904,
+"f": "commune"
+},
+{
+"n": "Arrondissement des Almadies",
+"x": -6368,
+"y": 8034,
+"f": "quartier"
+},
+{
+"n": "Yenne",
+"x": 29539,
+"y": -1646,
+"f": "commune"
+},
+{
+"n": "Sangalkam",
+"x": 21489,
+"y": 10585,
+"f": "commune"
+},
+{
+"n": "Arrondissement de Malika",
+"x": 11700,
+"y": 14566,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Thiaroye",
+"x": 9770,
+"y": 8571,
+"f": "quartier"
+},
+{
+"n": "Rufisque",
+"x": 16751,
+"y": 6090,
+"f": "quartier"
+},
+{
+"n": "commune d'arrondissement des Parcelles Assainies",
+"x": -825,
+"y": 10124,
+"f": "quartier"
+},
+{
+"n": "Yoff",
+"x": -4903,
+"y": 9475,
+"f": "commune"
+},
+{
+"n": "Malika",
+"x": 11070,
+"y": 15517,
+"f": "commune"
+},
+{
+"n": "Arrondissement de Grand Dakar",
+"x": -842,
+"y": 4967,
+"f": "quartier"
+},
+{
+"n": "Sébikhotane",
+"x": 30976,
+"y": 7975,
+"f": "commune"
+},
+{
+"n": "Keur Massar",
+"x": 13059,
+"y": 12460,
+"f": "quartier"
+},
+{
+"n": "Dakar",
+"x": -1699,
+"y": 1326,
+"f": "quartier"
+},
+{
+"n": "Bargny",
+"x": 21911,
+"y": 2984,
+"f": "commune"
+},
+{
+"n": "Mbao",
+"x": 11814,
+"y": 8544,
+"f": "commune"
+},
+{
+"n": "Arrondissement de Pikine-Dagoudane",
+"x": 3611,
+"y": 9320,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Wakhinane Nimzatt",
+"x": 5875,
+"y": 13564,
+"f": "quartier"
+},
+{
+"n": "Rufisque Ouest",
+"x": 14705,
+"y": 6503,
+"f": "commune"
+},
+{
+"n": "Hann Bel-Air",
+"x": 160,
+"y": 4821,
+"f": "commune"
+},
+{
+"n": "Keur Massar Nord",
+"x": 12742,
+"y": 12991,
+"f": "commune"
+},
+{
+"n": "Ngor",
+"x": -9498,
+"y": 8470,
+"f": "commune"
+},
+{
+"n": "Pikine",
+"x": 3326,
+"y": 9120,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Jaxaay",
+"x": 14853,
+"y": 10711,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Yeumbeul",
+"x": 8323,
+"y": 12445,
+"f": "quartier"
+},
+{
+"n": "Arrondissement de Sam Notaire",
+"x": 2796,
+"y": 11905,
+"f": "quartier"
+},
+{
+"n": "Rufisque Est",
+"x": 18937,
+"y": 5139,
+"f": "commune"
+},
+{
+"n": "Sendou",
+"x": 25426,
+"y": 270,
+"f": "commune"
+},
+{
+"n": "Thiaroye",
+"x": 6415,
+"y": 8779,
+"f": "quartier"
+},
+{
+"n": "Wakhinane Nimzatt",
+"x": 6334,
+"y": 13813,
+"f": "commune"
+},
+{
+"n": "Yeumbeul Nord",
+"x": 8540,
+"y": 12899,
+"f": "commune"
+},
+{
+"n": "Cambérène",
+"x": 713,
+"y": 12227,
+"f": "commune"
+},
+{
+"n": "Diamaguène-Sicap Mbao",
+"x": 8923,
+"y": 8849,
+"f": "commune"
+},
+{
+"n": "Ouakam",
+"x": -6371,
+"y": 5855,
+"f": "commune"
+},
+{
+"n": "Rufisque Nord",
+"x": 17478,
+"y": 6666,
+"f": "commune"
+},
+{
+"n": "Jaxaay - Parcelles",
+"x": 15635,
+"y": 10386,
+"f": "commune"
+},
+{
+"n": "Parcelles Assainies",
+"x": -1166,
+"y": 10655,
+"f": "commune"
+},
+{
+"n": "Dakar-Plateau",
+"x": -321,
+"y": 172,
+"f": "commune"
+},
+{
+"n": "Grand Yoff",
+"x": -2487,
+"y": 7476,
+"f": "commune"
+},
+{
+"n": "Golf Sud",
+"x": 2579,
+"y": 11298,
+"f": "commune"
+},
+{
+"n": "Pikine Ouest",
+"x": 2724,
+"y": 9445,
+"f": "commune"
+},
+{
+"n": "Mermoz-Sacré-Cœur",
+"x": -4757,
+"y": 4186,
+"f": "commune"
+},
+{
+"n": "Keur Massar Sud",
+"x": 13854,
+"y": 11126,
+"f": "commune"
+},
+{
+"n": "Thiaroye-sur-Mer",
+"x": 6705,
+"y": 7839,
+"f": "commune"
+},
+{
+"n": "Sam Notaire",
+"x": 3833,
+"y": 12565,
+"f": "commune"
+},
+{
+"n": "Fann-Point E-Amitié",
+"x": -3506,
+"y": 2523,
+"f": "commune"
+},
+{
+"n": "Ndiarème Limamoulaye",
+"x": 4660,
+"y": 13372,
+"f": "commune"
+},
+{
+"n": "Sicap-Liberté",
+"x": -3363,
+"y": 5737,
+"f": "commune"
+},
+{
+"n": "Patte d'Oie",
+"x": -921,
+"y": 8680,
+"f": "commune"
+},
+{
+"n": "Yeumbeul Sud",
+"x": 7601,
+"y": 10931,
+"f": "commune"
+},
+{
+"n": "Dalifort",
+"x": 2478,
+"y": 7963,
+"f": "commune"
+},
+{
+"n": "Médina",
+"x": -1861,
+"y": 1398,
+"f": "commune"
+},
+{
+"n": "Gueule Tapée-Fass-Colobane",
+"x": -2163,
+"y": 2264,
+"f": "commune"
+},
+{
+"n": "Djidah Thiaroye Kaw",
+"x": 5455,
+"y": 10615,
+"f": "commune"
+},
+{
+"n": "HLM",
+"x": -1260,
+"y": 4780,
+"f": "commune"
+},
+{
+"n": "Thiaroye-Gare",
+"x": 6317,
+"y": 9655,
+"f": "commune"
+},
+{
+"n": "Guinaw Rail Sud",
+"x": 4939,
+"y": 8563,
+"f": "commune"
+},
+{
+"n": "Dieuppeul-Derklé",
+"x": -2133,
+"y": 5903,
+"f": "commune"
+},
+{
+"n": "Pikine Nord",
+"x": 4028,
+"y": 10109,
+"f": "commune"
+},
+{
+"n": "Biscuiterie",
+"x": -1860,
+"y": 4682,
+"f": "commune"
+},
+{
+"n": "Ouest Foire",
+"x": -4100,
+"y": 8995,
+"f": "quartier"
+},
+{
+"n": "Tivaouane Diacksao",
+"x": 6850,
+"y": 8790,
+"f": "commune"
+},
+{
+"n": "Grand-Dakar",
+"x": -2304,
+"y": 3906,
+"f": "commune"
+},
+{
+"n": "Liberté 6 Extension",
+"x": -3642,
+"y": 7148,
+"f": "quartier"
+},
+{
+"n": "Zone De Captage",
+"x": -1097,
+"y": 7073,
+"f": "quartier"
+},
+{
+"n": "Nord Foire",
+"x": -2904,
+"y": 9318,
+"f": "quartier"
+},
+{
+"n": "Pikine Est",
+"x": 4832,
+"y": 9688,
+"f": "commune"
+},
+{
+"n": "Medina Gounass",
+"x": 5430,
+"y": 11207,
+"f": "commune"
+},
+{
+"n": "Guinaw Rail Nord",
+"x": 5403,
+"y": 9235,
+"f": "commune"
+},
+{
+"n": "Sacré Coeur 3 Pyrotechnie",
+"x": -3893,
+"y": 4707,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam",
+"x": -2871,
+"y": 7432,
+"f": "quartier"
+},
+{
+"n": "Hlm Grand Yoff",
+"x": -2408,
+"y": 8073,
+"f": "quartier"
+},
+{
+"n": "Colobane",
+"x": -1367,
+"y": 2686,
+"f": "quartier"
+},
+{
+"n": "Sacré Coeur 3",
+"x": -3858,
+"y": 5748,
+"f": "quartier"
+},
+{
+"n": "Khar Yalla",
+"x": -2219,
+"y": 6836,
+"f": "quartier"
+},
+{
+"n": "Gibraltar",
+"x": -1200,
+"y": 1713,
+"f": "quartier"
+},
+{
+"n": "Yoff Tonghor",
+"x": -5135,
+"y": 10297,
+"f": "quartier"
+},
+{
+"n": "Cité du Golf",
+"x": 2117,
+"y": 11174,
+"f": "quartier"
+},
+{
+"n": "Yoff Layéne",
+"x": -3644,
+"y": 9897,
+"f": "quartier"
+},
+{
+"n": "Sud Foire",
+"x": -3665,
+"y": 7857,
+"f": "quartier"
+},
+{
+"n": "Unite 23",
+"x": -1797,
+"y": 10034,
+"f": "quartier"
+},
+{
+"n": "Yyoff Apecsy",
+"x": -3374,
+"y": 9686,
+"f": "quartier"
+},
+{
+"n": "Arafat",
+"x": -2087,
+"y": 7650,
+"f": "quartier"
+},
+{
+"n": "Liberte VI Extension",
+"x": -3009,
+"y": 6822,
+"f": "quartier"
+},
+{
+"n": "Cité Biagui",
+"x": -5697,
+"y": 10015,
+"f": "quartier"
+},
+{
+"n": "Cité Djily Mbaye",
+"x": -2669,
+"y": 10198,
+"f": "quartier"
+},
+{
+"n": "Cité Cheikh Amar",
+"x": -7482,
+"y": 6958,
+"f": "quartier"
+},
+{
+"n": "Sacré Cœur 3 VDN",
+"x": -4369,
+"y": 5960,
+"f": "quartier"
+},
+{
+"n": "Grand Yoff Leona",
+"x": -1664,
+"y": 6779,
+"f": "quartier"
+},
+{
+"n": "cite millionnaire",
+"x": -1653,
+"y": 8021,
+"f": "quartier"
+},
+{
+"n": "Yoff Ndeungagne",
+"x": -4721,
+"y": 9914,
+"f": "quartier"
+},
+{
+"n": "Diamalaye",
+"x": -2131,
+"y": 10249,
+"f": "quartier"
+},
+{
+"n": "Gorée",
+"x": 3585,
+"y": -311,
+"f": "commune"
+},
+{
+"n": "Yoff Mbenguéne",
+"x": -4177,
+"y": 9736,
+"f": "quartier"
+},
+{
+"n": "Cité ASECNA Ouakam",
+"x": -6278,
+"y": 6861,
+"f": "quartier"
+},
+{
+"n": "Sacré-Cœur 1",
+"x": -3227,
+"y": 5240,
+"f": "quartier"
+},
+{
+"n": "Liberté 4",
+"x": -2859,
+"y": 5620,
+"f": "quartier"
+},
+{
+"n": "Quartier Marième Faye Sall",
+"x": 18491,
+"y": 15664,
+"f": "quartier"
+},
+{
+"n": "Yoff Ngaparou",
+"x": -4198,
+"y": 10060,
+"f": "quartier"
+},
+{
+"n": "Cite Sipres II Sica",
+"x": -4035,
+"y": 7745,
+"f": "quartier"
+},
+{
+"n": "Golfe Nord 2",
+"x": 4134,
+"y": 12459,
+"f": "quartier"
+},
+{
+"n": "HLM Shelter II",
+"x": -2559,
+"y": 8261,
+"f": "quartier"
+},
+{
+"n": "Bagdad",
+"x": -2151,
+"y": 6656,
+"f": "quartier"
+},
+{
+"n": "Djeddah",
+"x": -1502,
+"y": 7589,
+"f": "quartier"
+},
+{
+"n": "Missrah",
+"x": -1316,
+"y": 7908,
+"f": "quartier"
+},
+{
+"n": "HLM Grand Yoff III",
+"x": -2308,
+"y": 7994,
+"f": "quartier"
+},
+{
+"n": "Cite Keretou",
+"x": -2638,
+"y": 7911,
+"f": "quartier"
+},
+{
+"n": "Cité Institut Pasteur de Fass Mbao",
+"x": 9706,
+"y": 9584,
+"f": "quartier"
+},
+{
+"n": "Cite Sipres I",
+"x": -3741,
+"y": 7893,
+"f": "quartier"
+},
+{
+"n": "HLM Patte D'Oie",
+"x": -1068,
+"y": 8032,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Cite Conachap)",
+"x": -2823,
+"y": 7255,
+"f": "quartier"
+},
+{
+"n": "Taiba II",
+"x": -2185,
+"y": 7129,
+"f": "quartier"
+},
+{
+"n": "Sud Foire (Cite Cse)",
+"x": -3396,
+"y": 7265,
+"f": "quartier"
+},
+{
+"n": "Cité SICA SIPRES II",
+"x": -4020,
+"y": 7723,
+"f": "quartier"
+},
+{
+"n": "Khar Yalla I",
+"x": -2504,
+"y": 6679,
+"f": "quartier"
+},
+{
+"n": "Unité 17",
+"x": 11636,
+"y": 12412,
+"f": "quartier"
+},
+{
+"n": "HLM Grand Yoff II (Cite Assane Diop)",
+"x": -1927,
+"y": 8170,
+"f": "quartier"
+},
+{
+"n": "Cité ASECNA Yoff",
+"x": -6212,
+"y": 8995,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam Arafat",
+"x": -2423,
+"y": 7266,
+"f": "quartier"
+},
+{
+"n": "Sud Foire (Cite Libasse Niang)",
+"x": -3623,
+"y": 7474,
+"f": "quartier"
+},
+{
+"n": "Santhiaba",
+"x": -1193,
+"y": 7748,
+"f": "quartier"
+},
+{
+"n": "Quartier Zone B ballon",
+"x": -2527,
+"y": 3332,
+"f": "quartier"
+},
+{
+"n": "Cité Mixta",
+"x": -2481,
+"y": 8734,
+"f": "quartier"
+},
+{
+"n": "HLM Grand Yoff II",
+"x": -2105,
+"y": 8217,
+"f": "quartier"
+},
+{
+"n": "Shelter (Zone Commerciale)",
+"x": -2834,
+"y": 8076,
+"f": "quartier"
+},
+{
+"n": "Taiba I",
+"x": -1878,
+"y": 7065,
+"f": "quartier"
+},
+{
+"n": "Darou Salam III",
+"x": -2446,
+"y": 6865,
+"f": "quartier"
+},
+{
+"n": "Cite Sonatel I",
+"x": -3516,
+"y": 7848,
+"f": "quartier"
+},
+{
+"n": "Cité des enseignants du supérieur",
+"x": -5336,
+"y": 4205,
+"f": "quartier"
+},
+{
+"n": "Darourakhmane I",
+"x": -1588,
+"y": 7301,
+"f": "quartier"
+},
+{
+"n": "Cite Bastos II Villa",
+"x": -1902,
+"y": 6634,
+"f": "quartier"
+},
+{
+"n": "HLM Grand Yoff I",
+"x": -2280,
+"y": 8257,
+"f": "quartier"
+},
+{
+"n": "Maka III",
+"x": -1902,
+"y": 7373,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot N)",
+"x": -2549,
+"y": 7562,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot M)",
+"x": -2774,
+"y": 7494,
+"f": "quartier"
+},
+{
+"n": "Khar Yalla II",
+"x": -2097,
+"y": 6928,
+"f": "quartier"
+},
+{
+"n": "Sud Foire (Cite Sonatel II)",
+"x": -3491,
+"y": 7479,
+"f": "quartier"
+},
+{
+"n": "Darou Salam II",
+"x": -2375,
+"y": 6950,
+"f": "quartier"
+},
+{
+"n": "Hamo Grand Yoff",
+"x": -2725,
+"y": 7585,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Cite Keur Khadim II)",
+"x": -2942,
+"y": 7673,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot C)",
+"x": -3143,
+"y": 7392,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot F)",
+"x": -3077,
+"y": 7787,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot G)",
+"x": -2975,
+"y": 7908,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot B)",
+"x": -2910,
+"y": 7442,
+"f": "quartier"
+},
+{
+"n": "Darourakhmane II",
+"x": -1637,
+"y": 7184,
+"f": "quartier"
+},
+{
+"n": "Taiba IV",
+"x": -2087,
+"y": 7324,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Ilot D)",
+"x": -3227,
+"y": 7526,
+"f": "quartier"
+},
+{
+"n": "Sud Foire (Cite Sonatel III)",
+"x": -3564,
+"y": 7244,
+"f": "quartier"
+},
+{
+"n": "Bgazelle I",
+"x": -1722,
+"y": 7366,
+"f": "quartier"
+},
+{
+"n": "Maka II",
+"x": -1766,
+"y": 7567,
+"f": "quartier"
+},
+{
+"n": "Cite Bastos I",
+"x": -1704,
+"y": 6521,
+"f": "quartier"
+},
+{
+"n": "Cité Barry et Ly",
+"x": 3776,
+"y": 12127,
+"f": "quartier"
+},
+{
+"n": "Scat Urbam (Cite Fougerolle)",
+"x": -2546,
+"y": 7426,
+"f": "quartier"
+},
+{
+"n": "Place d'Armes",
+"x": -5563,
+"y": 5629,
+"f": "quartier"
+},
+{
+"n": "Esplanade des Droits de l'Homme",
+"x": 3560,
+"y": -138,
+"f": "quartier"
+},
+{
+"n": "Place Alé Gaye Diop",
+"x": 17072,
+"y": 4653,
+"f": "quartier"
+},
+{
+"n": "Place Amadou Barry",
+"x": 3699,
+"y": -325,
+"f": "quartier"
+},
+{
+"n": "TER Dakar",
+"x": -176,
+"y": 745,
+"f": "TER"
+},
+{
+"n": "TER Colobane",
+"x": -1024,
+"y": 3433,
+"f": "TER"
+},
+{
+"n": "TER Hann",
+"x": 35,
+"y": 5836,
+"f": "TER"
+},
+{
+"n": "TER Dalifort",
+"x": 1456,
+"y": 7162,
+"f": "TER"
+},
+{
+"n": "TER Baux Maraîchers",
+"x": 3118,
+"y": 7749,
+"f": "TER"
+},
+{
+"n": "TER Pikine",
+"x": 4414,
+"y": 8859,
+"f": "TER"
+},
+{
+"n": "TER Thiaroye",
+"x": 5651,
+"y": 9832,
+"f": "TER"
+},
+{
+"n": "TER Yeumbeul",
+"x": 8223,
+"y": 10486,
+"f": "TER"
+},
+{
+"n": "TER Keur Mbaye Fall - Mbao",
+"x": 12789,
+"y": 8132,
+"f": "TER"
+},
+{
+"n": "TER PNR",
+"x": 15989,
+"y": 5787,
+"f": "TER"
+},
+{
+"n": "TER Rufisque",
+"x": 17489,
+"y": 4971,
+"f": "TER"
+},
+{
+"n": "TER Bargny",
+"x": 21857,
+"y": 2959,
+"f": "TER"
+},
+{
+"n": "TER Diamniadio",
+"x": 25167,
+"y": 4883,
+"f": "TER"
+},
+{
+"n": "BRT Petersen - Papa Guèye Fall",
+"x": -972,
+"y": 853,
+"f": "BRT"
+},
+{
+"n": "BRT Grande Mosquée",
+"x": -1325,
+"y": 1456,
+"f": "BRT"
+},
+{
+"n": "BRT Place de la Nation",
+"x": -1976,
+"y": 2942,
+"f": "BRT"
+},
+{
+"n": "BRT Dial Diop",
+"x": -2267,
+"y": 3311,
+"f": "BRT"
+},
+{
+"n": "BRT Grand Dakar",
+"x": -2782,
+"y": 3937,
+"f": "BRT"
+},
+{
+"n": "BRT Liberté 1",
+"x": -3226,
+"y": 4491,
+"f": "BRT"
+},
+{
+"n": "BRT Sacré Cœur",
+"x": -3680,
+"y": 5302,
+"f": "BRT"
+},
+{
+"n": "BRT Liberté 5",
+"x": -3432,
+"y": 5725,
+"f": "BRT"
+},
+{
+"n": "BRT Liberté 6",
+"x": -2911,
+"y": 6294,
+"f": "BRT"
+},
+{
+"n": "BRT Khar Yalla 1",
+"x": -2582,
+"y": 6919,
+"f": "BRT"
+},
+{
+"n": "BRT Khar Yalla 2",
+"x": -2548,
+"y": 7172,
+"f": "BRT"
+},
+{
+"n": "BRT Scat Urbam",
+"x": -2439,
+"y": 7502,
+"f": "BRT"
+},
+{
+"n": "BRT Cardinal Hyacinthe Thiandoum",
+"x": -2051,
+"y": 7981,
+"f": "BRT"
+},
+{
+"n": "BRT Grand Médine",
+"x": -1290,
+"y": 8695,
+"f": "BRT"
+},
+{
+"n": "BRT Police des Parcelles",
+"x": -696,
+"y": 9029,
+"f": "BRT"
+},
+{
+"n": "BRT Croisement 22",
+"x": -98,
+"y": 9331,
+"f": "BRT"
+},
+{
+"n": "BRT Parcelles",
+"x": 880,
+"y": 10285,
+"f": "BRT"
+},
+{
+"n": "BRT Ndingala",
+"x": 1377,
+"y": 10509,
+"f": "BRT"
+},
+{
+"n": "BRT Golf Sud",
+"x": 2055,
+"y": 10814,
+"f": "BRT"
+},
+{
+"n": "BRT Dalal Jamm",
+"x": 2666,
+"y": 11274,
+"f": "BRT"
+},
+{
+"n": "BRT Fith Mith",
+"x": 2906,
+"y": 11688,
+"f": "BRT"
+},
+{
+"n": "BRT Golf Nord",
+"x": 3680,
+"y": 11783,
+"f": "BRT"
+},
+{
+"n": "BRT Gueule Tapée",
+"x": 4361,
+"y": 11732,
+"f": "BRT"
+},
+{
+"n": "BRT Préfecture de Guédiawaye",
+"x": 4893,
+"y": 11326,
+"f": "BRT"
+}
+]

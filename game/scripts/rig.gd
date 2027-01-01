@@ -1,8 +1,8 @@
 class_name Rig
 extends Node3D
-## La caméra : à pied (proche ou large), en véhicule (poursuite, large, habitacle), et plans de dialogue.
+## La caméra : à pied (proche ou large), en véhicule (poursuite, large, habitacle), et passager du TER ou du BRT.
 
-enum { FOOT, CAR, TALK, FREE, EYE }
+enum { FOOT, CAR, FREE, RIDER }
 var cam: Camera3D
 var controls: Controls
 var mode := FOOT
@@ -20,11 +20,10 @@ var _at := Vector3.ZERO
 var _off := 0.42
 var _cast: ShapeCast3D
 var _fov := 62.0
-var _talk := {}
 var _from := Transform3D.IDENTITY
 var _blend := 1.0
 var _in_yaw := 0.0
-var zoom := false                    # viseur : grand angle ou téléobjectif
+var seat := Callable()               # dans le TER ou le BRT : position et cap du passager
 
 
 func _ready() -> void:
@@ -54,16 +53,8 @@ func follow(m: int) -> void:
 	mode = m
 
 
-## Plan rapproché de deux personnes qui parlent.
-func talk(a: Vector3, b: Vector3, side := 1.0, height := 1.42) -> void:
-	_talk = {a = a, b = b, side = side, h = height}
-	follow(TALK)
-
-
 func toggle() -> void:
-	if mode == EYE:
-		zoom = not zoom
-	elif mode == CAR:
+	if mode == CAR:
 		car_view = (car_view + 1) % (3 if car and car.has_cabin else 2)
 	else:
 		foot_view = 1 - foot_view
@@ -87,14 +78,13 @@ func update(dt: float) -> void:
 	else:
 		idle += dt
 	yaw = wrapf(yaw - l.x, -PI, PI)
-	pitch = clampf(pitch - l.y, -1.05, 0.62)
+	pitch = clampf(pitch - l.y, -1.45 if mode == FOOT and hero.flying else -1.05, 0.9 if mode == FOOT and hero.flying else 0.62)
 	var t := Transform3D.IDENTITY
 	match mode:
 		FOOT: t = _foot(dt)
 		CAR: t = _drive(dt)
-		TALK: t = _dialog()
 		FREE: t = cam.global_transform
-		EYE: t = _eye(dt)
+		RIDER: t = _rider()
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + dt * 2.2)
 		var k := smoothstep(0.0, 1.0, _blend)
@@ -118,9 +108,9 @@ func _foot(dt: float) -> Transform3D:
 		_dist = 3.0
 	# suit doucement en hauteur, sans traîner à plat
 	_at = Vector3(p.x, lerpf(_at.y, p.y, 1.0 - exp(-dt * 10.0)), p.z)
-	if absf(_at.y - p.y) > 1.2:
+	if absf(_at.y - p.y) > 1.2 or hero.flying:
 		_at.y = p.y
-	if auto_follow and idle > 1.6 and hero.speed > 1.0 and controls and not hero.frozen:     # se replace derrière quand on ne la touche plus
+	if auto_follow and idle > 1.6 and not hero.flying and hero.speed > 1.0 and controls and not hero.frozen:     # se replace derrière quand on ne la touche plus
 		var back := wrapf(hero.heading + PI, -PI, PI)
 		var d := wrapf(back - yaw, -PI, PI)
 		if absf(d) < 2.6:
@@ -133,24 +123,17 @@ func _foot(dt: float) -> Transform3D:
 	var head := _at + Vector3(0, 1.56, 0)
 	var side := _reach(head, head + b.x * _off)
 	var want := side + b.z * far + Vector3(0, 0.08, 0)
-	var got := _reach(side, want)
+	if hero.flying:
+		far = [4.2, 7.5][foot_view] + clampf(hero.speed * 0.02, 0.0, 5.0)
+		want = head + b.z * far + Vector3(0, 0.5, 0)
+		side = head
+	var got := want if hero.flying and hero.speed > 30.0 else _reach(side, want)
 	var d := side.distance_to(got)
 	_dist = minf(d, lerpf(_dist, d, 1.0 - exp(-dt * 7.0)))
-	_fov = 62.0 + clampf(hero.speed - 4.0, 0.0, 3.0) * 2.4
+	_fov = 62.0 + (clampf(hero.speed * 0.03, 0.0, 14.0) if hero.flying else clampf(hero.speed - 4.0, 0.0, 3.0) * 2.4)
 	var o := side + (want - side).normalized() * _dist
 	hero.person.visible = hero.active and o.distance_to(head) > 0.55
 	return Transform3D(b, o)
-
-
-## L'œil dans le viseur : à la première personne, sans son propre corps dans le cadre.
-func _eye(dt: float) -> Transform3D:
-	var p := hero.get_global_transform_interpolated().origin
-	if _at == Vector3.INF or absf(_at.y - p.y) > 1.2:
-		_at = p
-	_at = Vector3(p.x, lerpf(_at.y, p.y, 1.0 - exp(-dt * 10.0)), p.z)
-	_fov = 30.0 if zoom else 56.0
-	hero.person.visible = false
-	return Transform3D(_look(yaw, pitch), _at + Vector3(0, 1.62, 0))
 
 
 func _drive(dt: float) -> Transform3D:
@@ -184,15 +167,13 @@ func _drive(dt: float) -> Transform3D:
 	return Transform3D(b, head + (got - head).normalized() * _dist)
 
 
-func _dialog() -> Transform3D:
-	var a: Vector3 = _talk.a
-	var b: Vector3 = _talk.b
-	var d := (b - a)
-	d.y = 0.0
-	d = d.normalized()
-	var r := d.cross(Vector3.UP) * float(_talk.side)
-	var o := a - d * 0.72 + r * 0.62 + Vector3(0, 1.58, 0)
-	o = _reach(a + Vector3(0, 1.5, 0), o)
-	var look := b + Vector3(0, float(_talk.h), 0) - r * 0.12
-	_fov = 44.0
-	return Transform3D(Basis.looking_at(look - o, Vector3.UP), o)
+## Passager : à la fenêtre (proche) ou vue de l'extérieur (large).
+func _rider() -> Transform3D:
+	var q: Transform3D = seat.call()
+	var b := _look(yaw, pitch)
+	hero.person.visible = false
+	if foot_view == 0:
+		_fov = 70.0
+		return Transform3D(b, q.origin)
+	_fov = 62.0
+	return Transform3D(b, q.origin + Vector3(0, 2.5, 0) + b.z * 17.0)

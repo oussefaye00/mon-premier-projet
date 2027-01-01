@@ -1,74 +1,50 @@
 class_name MapView
 extends Control
-## Carte complète : déplacement, zoom, noms de rues, lieux, itinéraire, repère posé d'un appui.
+## Carte de toute la région : on la fait glisser, on zoome jusqu'aux maisons, on touche un lieu ou n'importe quel point.
 
-const SIDE := 1536.0                 # mètres couverts par la carte
-const WEST := -832.0
-static var _names: Array = []        # [texte, position, angle, longueur]
+const WEST := -15104.0
+const NORTH := 25856.0
+const W := 50432.0                   # mètres couverts
+const H := 36096.0
 var g: Game
 var tex: Texture2D
 var center := Vector2.ZERO           # point du monde (x, z) au milieu de l'écran
-var zoom := 0.7                      # pixels par mètre
+var zoom := 0.2                      # pixels par mètre
+var only := ""                       # genre de lieux montré, vide : les principaux
+var pick := Vector3.INF
+var pick_name := ""
+var _fine: Node2D                    # rues et maisons, tracées une fois par secteur
+var _over: Control
+var _done := {}                      # secteur -> Node2D
+var _names := {}                     # secteur -> [[texte, position, angle, longueur]]
 var _drag := {}                      # doigt -> position
 var _pinch := 0.0
 var _moved := 0.0
-var _hover := ""
-var _fresh := true
-signal picked(p: Vector3)
+signal picked(p: Vector3, nm: String)
 
 
 func _init(game: Game) -> void:
 	g = game
-	tex = load("res://assets/tex/minimap.png")
+	tex = load("res://assets/region/carte.webp")
 	clip_contents = true
 	focus_mode = Control.FOCUS_ALL
 
 
 static func uv(p: Vector3) -> Vector2:
-	return Vector2(p.x - WEST, p.z - WEST) / SIDE
+	return Vector2((p.x - WEST) / W, (p.z + NORTH) / H)
 
 
 func _ready() -> void:
-	if _names.is_empty():
-		_collect()
+	_fine = Node2D.new()
+	add_child(_fine)
+	_over = Control.new()
+	_over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_over.draw.connect(_marks)
+	add_child(_over)
 	var p := g.at()
 	center = Vector2(p.x, p.z)
-	resized.connect(func() -> void:
-		if _fresh and size.y > 50.0:           # à l'ouverture, on voit le quartier ; dézoomer montre toute la carte
-			_fresh = false
-			zoom = maxf(zoom, minf(size.x, size.y) / SIDE * 1.4)
-		_clampit())
-
-
-## Une étiquette par rue, sur son plus long tronçon droit, répétée si la rue est longue.
-func _collect() -> void:
-	var r := g.world.roads
-	var by := {}
-	for l in r.lane_len.size():
-		if r.kind[l] == 0 and r.name_id[l] >= 0 and r.lane_len[l] > 24.0:
-			var n := r.names[r.name_id[l]]
-			if n == "":
-				continue
-			if not by.has(n):
-				by[n] = []
-			by[n].append([r.lane_len[l], r.at(l, r.lane_len[l] * 0.5), r.dir(l, r.lane_len[l] * 0.5)])
-	for n: String in by:
-		var L: Array = by[n]
-		L.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-		var kept := []
-		for q: Array in L:
-			var ok := true
-			for k: Array in kept:
-				if (k[1] as Vector3).distance_to(q[1]) < 260.0:
-					ok = false
-			if ok:
-				kept.append(q)
-				if q[1].x < Limits.X0 or q[1].x > Limits.X1 or q[1].z < Limits.Z0 or q[1].z > Limits.Z1:
-					continue
-				var a := atan2(q[2].z, q[2].x)
-				if absf(a) > PI * 0.5:
-					a = wrapf(a + PI, -PI, PI)
-				_names.append([n, Vector2(q[1].x, q[1].z), a, q[0]])
+	resized.connect(_clampit)
 
 
 func to_px(p: Vector2) -> Vector2:
@@ -80,11 +56,19 @@ func to_world(q: Vector2) -> Vector2:
 
 
 func _clampit() -> void:
-	zoom = clampf(zoom, minf(size.x, size.y) / SIDE * 0.95, 4.5)
-	var half := size * 0.5 / zoom                 # l'écran reste rempli par la carte tant qu'elle est assez grande
+	if size.y < 50.0:
+		return
+	zoom = clampf(zoom, minf(size.x / W, size.y / H) * 0.98, 3.0)
+	var half := size * 0.5 / zoom
+	var a := Vector2(WEST, -NORTH)
+	var s := Vector2(W, H)
 	for i in 2:
-		center[i] = clampf(center[i], WEST + half[i], WEST + SIDE - half[i]) if half[i] * 2.0 < SIDE else WEST + SIDE * 0.5
+		center[i] = clampf(center[i], a[i] + half[i], a[i] + s[i] - half[i]) if half[i] * 2.0 < s[i] else a[i] + s[i] * 0.5
+	_fine.position = size * 0.5 - center * zoom
+	_fine.scale = Vector2.ONE * zoom
+	_fine.visible = zoom > 0.34
 	queue_redraw()
+	_over.queue_redraw()
 
 
 func scale_at(k: float, q: Vector2) -> void:
@@ -95,9 +79,23 @@ func scale_at(k: float, q: Vector2) -> void:
 	_clampit()
 
 
+## Amène un lieu au milieu et le choisit.
+func show_place(p: Vector3, nm: String) -> void:
+	center = Vector2(p.x, p.z)
+	zoom = maxf(zoom, 0.5)
+	_choose(p, nm)
+
+
+func _choose(p: Vector3, nm: String) -> void:
+	pick = p
+	pick_name = nm
+	_clampit()
+	picked.emit(p, nm)
+
+
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-		scale_at(1.18 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.85, e.position)
+		scale_at(1.22 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 0.82, e.position)
 		accept_event()
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and _drag.size() < 2:
 		if e.pressed:
@@ -133,120 +131,162 @@ func _input(e: InputEvent) -> void:                 # pincement à deux doigts
 
 
 func _process(dt: float) -> void:
-	if not is_visible_in_tree() or not has_focus():
+	if not is_visible_in_tree():
 		return
-	var m := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
-	if m != Vector2.ZERO:
-		center += m * dt * 420.0 / zoom
-		_clampit()
+	if has_focus():
+		var m := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+		if m != Vector2.ZERO:
+			center += m * dt * 420.0 / zoom
+			_clampit()
+	if _fine.visible:
+		_sketch()
+
+
+## Trace quelques secteurs par image, du centre vers les bords, et oublie les plus éloignés.
+func _sketch() -> void:
+	var r := g.world.region
+	var a := r.sec_of(Vector3(to_world(Vector2.ZERO).x, 0, to_world(size).y))
+	var b := r.sec_of(Vector3(to_world(size).x, 0, to_world(Vector2.ZERO).y))
+	var mid := Vector2(a + b) * 0.5
+	var todo: Array[Vector2i] = []
+	for i in range(maxi(a.x, 0), mini(b.x, r.nx - 1) + 1):
+		for j in range(maxi(a.y, 0), mini(b.y, r.ny - 1) + 1):
+			if not _done.has(Vector2i(i, j)):
+				todo.append(Vector2i(i, j))
+	todo.sort_custom(func(p: Vector2i, q: Vector2i) -> bool: return (Vector2(p) - mid).length_squared() < (Vector2(q) - mid).length_squared())
+	var t := Time.get_ticks_usec()
+	for id in todo:
+		var n := Node2D.new()
+		n.draw.connect(func() -> void: r.paint(n, id, Transform2D.IDENTITY))
+		_fine.add_child(n)
+		_done[id] = n
+		_names[id] = _label(r.streets(id))
+		if Time.get_ticks_usec() - t > 5000:
+			break
+	if not todo.is_empty():
+		_over.queue_redraw()
+	if _done.size() > 420:
+		for id: Vector2i in _done.keys():
+			if (Vector2(id) - mid).length() > 16.0:
+				_done[id].queue_free()
+				_done.erase(id)
+				_names.erase(id)
+
+
+func _label(edges: Array) -> Array:
+	var best := {}
+	for e: Array in edges:
+		var pts: PackedVector3Array = e[0]
+		if e[4] == "" or pts.size() < 2:
+			continue
+		var l := pts[0].distance_to(pts[-1])
+		if l > 25.0 and (not best.has(e[4]) or best[e[4]][3] < l):
+			var k := pts.size() / 2
+			var u := pts[k - 1]
+			var v := pts[k]
+			var ang := atan2(v.z - u.z, v.x - u.x)
+			best[e[4]] = [e[4], Vector2((u.x + v.x) * 0.5, (u.z + v.z) * 0.5), wrapf(ang + PI, -PI, PI) if absf(ang) > PI * 0.5 else ang, l, e[1]]
+	return best.values()
+
+
+func shown() -> Array:
+	if only != "":
+		return Places.all.filter(func(d: Dictionary) -> bool: return d.f == only)
+	return Places.all.filter(func(d: Dictionary) -> bool: return d.f in (["monument", "culture", "commune"] if zoom < 0.12 else (["monument", "culture", "commune", "gare", "TER", "marché", "sport", "port", "culte"] if zoom < 0.3 else Places.ORDER)))
 
 
 func _tap(q: Vector2) -> void:
-	var w := to_world(q)
-	for m: Dictionary in g.landmarks():
-		if to_px(Vector2(m.pos.x, m.pos.z)).distance_to(q) < 26.0:
-			w = Vector2(m.pos.x, m.pos.z)
-	picked.emit(Vector3(w.x, 0, w.y))
-	queue_redraw()
+	var best := 30.0
+	var hit := {}
+	for m: Dictionary in shown():
+		var d := to_px(Vector2(m.pos.x, m.pos.z)).distance_to(q)
+		if d < best:
+			best = d
+			hit = m
+	if hit.is_empty():
+		var w := to_world(q)
+		var s := g.world.region.nearest_street(Vector3(w.x, 0, w.y), 90.0, true) if zoom > 0.15 else {}
+		_choose(Vector3(w.x, 0, w.y), s.get("name", ""))
+	else:
+		_choose(hit.pos, hit.n)
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("262f45"))          # au-delà, rien n'est encore construit : ni terre, ni mer
-	var a := to_px(Vector2(WEST, WEST))
-	draw_texture_rect(tex, Rect2(a, Vector2(SIDE, SIDE) * zoom), false)
-	# limite de la zone jouable
-	var z0 := to_px(Vector2(Limits.X0, Limits.Z0))
-	var z1 := to_px(Vector2(Limits.X1, Limits.Z1))
-	var veil := Color(Ui.DEEP, 0.45)
-	draw_rect(Rect2(a, Vector2(SIDE * zoom, z0.y - a.y)), veil)
-	draw_rect(Rect2(Vector2(a.x, z1.y), Vector2(SIDE * zoom, a.y + SIDE * zoom - z1.y)), veil)
-	draw_rect(Rect2(Vector2(a.x, z0.y), Vector2(z0.x - a.x, z1.y - z0.y)), veil)
-	draw_rect(Rect2(Vector2(z1.x, z0.y), Vector2(a.x + SIDE * zoom - z1.x, z1.y - z0.y)), veil)
-	draw_dashed_line(z0, Vector2(z1.x, z0.y), Ui.RED, 3, 14)
-	draw_dashed_line(Vector2(z1.x, z0.y), z1, Ui.RED, 3, 14)
-	draw_dashed_line(z1, Vector2(z0.x, z1.y), Ui.RED, 3, 14)
-	draw_dashed_line(Vector2(z0.x, z1.y), z0, Ui.RED, 3, 14)
-	# noms des lieux : d'abord les grands, jamais l'un sur l'autre ; ceux qui ne tiennent pas apparaissent en zoomant
+	draw_rect(Rect2(Vector2.ZERO, size), Color("2b6f93"))
+	draw_texture_rect(tex, Rect2(to_px(Vector2(WEST, -NORTH)), Vector2(W, H) * zoom), false)
+
+
+func _marks() -> void:
+	var c := _over
+	var view := Rect2(Vector2.ZERO, size).grow(30)
+	# lignes du TER et du BRT
+	for l: Dictionary in g.world.lines.list:
+		var pts := PackedVector2Array()
+		var k := maxi(1, int(3.0 / (zoom * 8.0)))
+		for i in range(0, l.p.size(), k):
+			pts.append(to_px(Vector2(l.p[i].x, l.p[i].z)))
+		c.draw_polyline(pts, Color(Ui.CREAM, 0.9), 6.0, true)
+		c.draw_polyline(pts, l.color, 3.5, true)
+	# lieux : les plus importants d'abord, jamais un nom sur l'autre
 	var fl := Ui.font("label", 700)
 	var used: Array[Rect2] = []
 	var tags := []
-	var spots := g.landmarks().filter(func(m: Dictionary) -> bool: return Rect2(Vector2.ZERO, size).grow(30).has_point(to_px(Vector2(m.pos.x, m.pos.z))))
-	spots.sort_custom(func(m: Dictionary, n: Dictionary) -> bool: return not m.get("small", false) and n.get("small", false))
+	var spots := shown().filter(func(m: Dictionary) -> bool: return view.has_point(to_px(Vector2(m.pos.x, m.pos.z))))
+	spots.sort_custom(func(m: Dictionary, n: Dictionary) -> bool: return Places.ORDER.find(m.f) < Places.ORDER.find(n.f))
+	var kept := []
 	for m: Dictionary in spots:
-		used.append(Rect2(to_px(Vector2(m.pos.x, m.pos.z)) - Vector2(17, 17), Vector2(34, 34)))
-	for i in spots.size():
-		var m: Dictionary = spots[i]
-		if zoom <= 0.55 and m.get("small", false):
-			continue
-		var c := to_px(Vector2(m.pos.x, m.pos.z))
-		var w := fl.get_string_size(m.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		for o: Vector2 in [Vector2(-w * 0.5, 36), Vector2(-w * 0.5, -24), Vector2(23, 6), Vector2(-w - 23, 6)]:
-			var r := Rect2(c + o - Vector2(3, 17), Vector2(w + 6, 23))
-			var free := true
-			for j in used.size():
-				if j != i and used[j].intersects(r):
-					free = false
-					break
-			if free:
-				used.append(r)
-				tags.append([c + o, m.name])
-				break
-	# rues
-	var f := Ui.font("label", 600)
-	for n: Array in _names:
-		if n[3] * zoom < 40.0 and zoom < 1.1:
-			continue
-		var fs := clampi(int(12.0 + zoom * 4.0), 13, 24)
-		var w := f.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		if w > n[3] * zoom * 2.4 + 50.0:
-			continue
-		var c := to_px(n[1])
-		var ext := Vector2(absf(cos(n[2])) * w + 14, absf(sin(n[2])) * w + 14)
-		var r := Rect2(c - ext * 0.5, ext)
-		if not Rect2(Vector2.ZERO, size).intersects(r):
-			continue
-		var hit := false
-		for q in used:
-			if q.intersects(r):
-				hit = true
-				break
-		if hit:
+		var q := to_px(Vector2(m.pos.x, m.pos.z))
+		var r := Rect2(q - Vector2(13, 13), Vector2(26, 26))
+		if only == "" and used.any(func(o: Rect2) -> bool: return o.intersects(r)):
 			continue
 		used.append(r)
-		draw_set_transform(c, n[2])
-		draw_string_outline(f, Vector2(-w * 0.5, fs * 0.36), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color("fffdf4"))
-		draw_string(f, Vector2(-w * 0.5, fs * 0.36), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("5a4632"))
-		draw_set_transform(Vector2.ZERO)
-	# itinéraire
-	var p := g.hud.path
-	if p.size() > 1:
-		var pts := PackedVector2Array()
-		for q in p:
-			var x := to_px(Vector2(q.x, q.z))
-			if pts.is_empty() or pts[-1].distance_to(x) > 3.0:
-				pts.append(x)
-		if pts.size() > 1:
-			draw_polyline(pts, Ui.DEEP, 9, true)
-			draw_polyline(pts, Ui.SKY, 5, true)
-	# lieux
-	for i in range(spots.size() - 1, -1, -1):
-		var m: Dictionary = spots[i]
-		g.hud._badge(self, to_px(Vector2(m.pos.x, m.pos.z)), m.icon, m.color, 13 if m.get("small", false) else 16)
+		kept.append([q, m])
+	for z: Array in kept:
+		var q: Vector2 = z[0]
+		var m: Dictionary = z[1]
+		var w := fl.get_string_size(m.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		for o: Vector2 in [Vector2(-w * 0.5, 34), Vector2(-w * 0.5, -22), Vector2(20, 6), Vector2(-w - 20, 6)]:
+			var r := Rect2(q + o - Vector2(3, 17), Vector2(w + 6, 23))
+			if not used.any(func(u: Rect2) -> bool: return u.intersects(r)):
+				used.append(r)
+				tags.append([q + o, m.n])
+				break
+	# rues
+	if _fine.visible and zoom > 0.55:
+		var f := Ui.font("label", 600)
+		for id: Vector2i in _names:
+			for n: Array in _names[id]:
+				var q := to_px(n[1])
+				if not view.has_point(q) or n[3] * zoom < (60.0 if n[4] > 5 else 35.0):
+					continue
+				var fs := 15 if zoom < 1.2 else 19
+				var w := f.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var ext := Vector2(absf(cos(n[2])) * w + 14, absf(sin(n[2])) * w + 14)
+				var r := Rect2(q - ext * 0.5, ext)
+				if used.any(func(u: Rect2) -> bool: return u.intersects(r)):
+					continue
+				used.append(r)
+				c.draw_set_transform(q, n[2])
+				c.draw_string_outline(f, Vector2(-w * 0.5, fs * 0.36), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color("fffdf4"))
+				c.draw_string(f, Vector2(-w * 0.5, fs * 0.36), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("5a4632"))
+				c.draw_set_transform(Vector2.ZERO)
+	for i in range(kept.size() - 1, -1, -1):
+		g.hud._badge(c, kept[i][0], Places.KINDS[kept[i][1].f][1], Places.KINDS[kept[i][1].f][2], 13)
 	for t: Array in tags:
-		draw_string_outline(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Ui.CREAM)
-		draw_string(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.DEEP)
-	if g.hud.goal != Vector3.INF:
-		var c := to_px(Vector2(g.hud.goal.x, g.hud.goal.z))
-		draw_arc(c, 24 + sin(Time.get_ticks_msec() * 0.005) * 3, 0, TAU, 32, Ui.RED, 4, true)
-		g.hud._badge(self, c, g.hud.goal_icon, Ui.RED, 16)
+		c.draw_string_outline(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 7, Ui.CREAM)
+		c.draw_string(fl, t[0], t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.DEEP)
 	if g.waypoint != Vector3.INF:
-		g.hud._badge(self, to_px(Vector2(g.waypoint.x, g.waypoint.z)), "flag", Ui.BLUE, 15)
+		g.hud._badge(c, to_px(Vector2(g.waypoint.x, g.waypoint.z)), "flag", Ui.BLUE, 15)
+	if pick != Vector3.INF:
+		var q := to_px(Vector2(pick.x, pick.z))
+		c.draw_arc(q, 24, 0, TAU, 32, Ui.RED, 5, true)
+		c.draw_circle(q, 5, Ui.RED, true, -1, true)
 	# joueur
 	var me := g.at()
-	var c := to_px(Vector2(me.x, me.z))
+	var q := to_px(Vector2(me.x, me.z))
 	var h := g.heading()
 	var d := Vector2(sin(h), cos(h))
 	var s := Vector2(-d.y, d.x)
-	draw_circle(c, 19, Color(Ui.DEEP, 0.35), true, -1, true)
-	draw_colored_polygon(PackedVector2Array([c + d * 18, c - d * 11 + s * 13, c - d * 5, c - d * 11 - s * 13]), Ui.DEEP)
-	draw_colored_polygon(PackedVector2Array([c + d * 13.5, c - d * 7.5 + s * 9, c - d * 3, c - d * 7.5 - s * 9]), Ui.YELLOW)
+	c.draw_circle(q, 19, Color(Ui.DEEP, 0.35), true, -1, true)
+	c.draw_colored_polygon(PackedVector2Array([q + d * 18, q - d * 11 + s * 13, q - d * 5, q - d * 11 - s * 13]), Ui.DEEP)
+	c.draw_colored_polygon(PackedVector2Array([q + d * 13.5, q - d * 7.5 + s * 9, q - d * 3, q - d * 7.5 - s * 9]), Ui.YELLOW)

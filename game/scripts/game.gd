@@ -1,9 +1,9 @@
 class_name Game
 extends Node3D
-## Le jeu : démarrage, joueur, véhicules, interactions, temps, sauvegarde. Les autres systèmes s'accrochent ici.
+## Le jeu : un monde ouvert à visiter, sans histoire ni mission. À pied, en vol, en véhicule, en TER ou en BRT.
 
-enum { MENU, PLAY, TALK, PANEL, PHOTO, FADE }
-const START := Vector3(-149.6, 0, -667.6)          # parvis de la gare, dos à la façade
+enum { MENU, PLAY, PANEL }
+const START := Vector3(-149.6, 0, -667.6)          # parvis de la gare de Dakar
 const START_YAW := 0.2
 static var me: Game
 var mode := MENU
@@ -14,32 +14,22 @@ var controls: Controls
 var state := State.new()
 var hud: Hud
 var touch: TouchPad
-var talk: Talk
 var menus: Menus
 var sound: Sound
-var story: Story
-var jobs: Jobs
-var cast: Cast
-var rooms: Rooms
-var limits: Limits
-var route: Route
 var ride: Ride                       # véhicule conduit
 var rides := {}                      # nom -> Ride
-var room := ""                       # intérieur occupé
-var playing := false                 # une partie est chargée
+var coach: Variant = null            # rame de TER ou bus BRT où l'on est monté
+var playing := false
 var waypoint := Vector3.INF
+var way_name := ""
 var bubbles: Array = []              # [Callable position, texte, temps]
 var act := {}
 var act2 := {}
-var comfort := 1.0
-var bot := false                     # contrôles automatiques : pas de fondu ni d'attente
+var bot := false                     # essais automatiques : pas de fondu ni d'attente
 var _fade: ColorRect
 var _fade_label: Label
 var _scan_t := 0.0
-var _route_t := 0.0
-var _route_to := Vector3.INF
 var _step := 0
-var _ring: MeshInstance3D
 var _rain: MeshInstance3D
 var _sand: Image
 var _fps := []
@@ -60,15 +50,16 @@ var _mouse_t := 0.0
 var _dry: Array[Transform3D] = []    # deux dernières positions du véhicule, les quatre roues au sol
 var _dry_t := 0.0
 var _tune_t := 0.0
+var _edge_t := 0.0
 var falls := 0                       # chutes hors du sol ou dans l'eau, suivies par les essais
 var _horn: AudioStreamPlayer
-signal arrived_at(id: String)
 
 
 func _ready() -> void:
 	me = self
 	process_priority = 10
 	Prefs.read()
+	Places.load_all()
 	Ui.big = 1.16 if Prefs.big_text else 1.0
 	Engine.max_fps = Prefs.fps
 	get_tree().auto_accept_quit = false
@@ -115,66 +106,35 @@ func _boot() -> void:
 	hero.controls = controls
 	hero.rig = rig
 	hero.crowd = world.crowd
+	hero.ground = func(p: Vector3) -> float: return maxf(world.region.h(p.x, p.z), 0.0)
+	hero.edge = _inside
 	add_child(hero)
 	rig.hero = hero
 	hero.set_active(false)
-	hero.landed.connect(_landed)
+	hero.landed.connect(func(v: float) -> void:
+		sound.play("atterrit", clampf(-16.0 + v, -14.0, -3.0))
+		if v > 9.0:
+			rig.shake = 0.7)
 	hero.jumped.connect(func() -> void: sound.play("saut", -12.0))
-	route = Route.new(world.roads)
-	route.clear = _in_sight
-	limits = Limits.new(self)
-	add_child(limits)
-	cast = Cast.new(self)
-	add_child(cast)
-	rooms = Rooms.new(self)
-	add_child(rooms)
 	hud = Hud.new(self)
 	add_child(hud)
 	touch = TouchPad.new(self)
 	add_child(touch)
-	talk = Talk.new(self)
-	add_child(talk)
-	jobs = Jobs.new(self)
-	add_child(jobs)
-	story = Story.new(self)
-	add_child(story)
 	menus = Menus.new(self)
 	add_child(menus)
 	_sand = (load("res://assets/tex/sand.png") as Texture2D).get_image()
-	_props()
+	_drops()
 	world.traffic.horn.connect(func(p: Vector3, m: int) -> void: sound.at("klaxon_moto" if m >= 9 else ("klaxon_bus" if m in [6, 7, 8] else "klaxon"), p, -2.0, randf_range(0.92, 1.08)))
 	world.traffic.bus_stopped.connect(func(p: Vector3) -> void: sound.at("bus_porte", p, -4.0))
 	world.crowd.bumped.connect(func(d: Crowd.Ped) -> void:
 		if mode == PLAY:
 			world.crowd.say(d, Chatter.BUMP[randi() % Chatter.BUMP.size()], 1.8))
-	world.crowd.startled.connect(func(_d: Crowd.Ped) -> void:
-		if mode == PLAY and ride:
-			state.renown(-0.4)
-			jobs.jolt(0.04))
-	world.light.new_day.connect(func(n: int) -> void: story.dawn(n))
 	hud.root.visible = false
 	_menu_open()
 	sound.music("menu")
 
 
-func _props() -> void:
-	_ring = MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 1.0
-	c.bottom_radius = 1.0
-	c.height = 1.7
-	c.radial_segments = 28
-	c.rings = 1
-	c.cap_top = false
-	c.cap_bottom = false
-	_ring.mesh = c
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/ring.gdshader")
-	_ring.material_override = m
-	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_ring.visible = false
-	add_child(_ring)
+func _drops() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
@@ -188,7 +148,7 @@ func _props() -> void:
 			st.add_vertex(Vector3(q.x, q.y, 0))
 	_rain = MeshInstance3D.new()
 	_rain.mesh = st.commit()
-	_rain.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 800, 6000))
+	_rain.custom_aabb = AABB(Vector3(-50000, -200, -50000), Vector3(100000, 9800, 100000))
 	var rm := ShaderMaterial.new()
 	rm.shader = load("res://shaders/rain.gdshader")
 	_rain.material_override = rm
@@ -200,15 +160,27 @@ func _props() -> void:
 
 # ---------- où est le joueur ----------
 func at() -> Vector3:
+	if coach:
+		return coach.seat().origin
 	if ride:
 		return ride.get_global_transform_interpolated().origin
 	return hero.get_global_transform_interpolated().origin if playing else world.focus
 
 
 func heading() -> float:
-	if ride:
-		return ride.global_rotation.y
-	return hero.heading
+	if coach:
+		return coach.yaw()
+	return ride.global_rotation.y if ride else hero.heading
+
+
+## Le bord des données : on glisse le long, et on le dit.
+func _inside(p: Vector3) -> Vector3:
+	var r := world.region
+	var q := Vector3(clampf(p.x, r.west + 300.0, r.west + r.nx * 256.0 - 300.0), p.y, clampf(p.z, -(r.south + r.ny * 256.0) + 300.0, -r.south - 300.0))
+	if q.distance_squared_to(p) > 0.01 and _edge_t <= 0.0:
+		_edge_t = 8.0
+		hud.tip("Tu es au bord de la carte.", "map", 4.0)
+	return q
 
 
 # ---------- fondus et voyages ----------
@@ -217,13 +189,11 @@ func fade_out(text := "", time := 0.35) -> void:
 	_fade_label.add_theme_font_size_override("font_size", 46 if text != "DAKAR LIFE" else 78)
 	_fade.visible = true
 	_fade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_fade.color.a = 1.0
 	if bot:
-		_fade.color.a = 1.0
 		return
-	while _fade.color.a < 1.0 or _fade.modulate.a < 1.0:
-		var k := get_process_delta_time() / time
-		_fade.color.a = 1.0
-		_fade.modulate.a = minf(1.0, _fade.modulate.a + k)
+	while _fade.modulate.a < 1.0:
+		_fade.modulate.a = minf(1.0, _fade.modulate.a + get_process_delta_time() / time)
 		await get_tree().process_frame
 
 
@@ -244,7 +214,7 @@ func bring(p: Vector3, fill := true) -> void:
 	world.focus = p
 	hero.set_physics_process(false)               # le sol qu'il quitte va disparaître : il ne tombe pas pendant le voyage
 	while true:
-		var k := world.city.settle(p, 60)
+		var k := minf(world.city.settle(p, 40), world.region.settle(p, 40))
 		var ms := Time.get_ticks_msec() - t
 		if k >= 1.0 or ms > 40000 and not world.city.by_net():
 			break
@@ -252,6 +222,8 @@ func bring(p: Vector3, fill := true) -> void:
 			_fade_label.add_theme_font_size_override("font_size", 46)
 			_fade_label.text = "Le quartier arrive… %d %%" % int(k * 100.0) + ("\nVérifie ta connexion Internet." if ms > 30000 else "")
 		await get_tree().process_frame
+	world.lines.refresh(true)
+	world.marks.refresh()
 	for i in 3:
 		await get_tree().physics_frame
 	hero.set_physics_process(hero.active)
@@ -259,7 +231,11 @@ func bring(p: Vector3, fill := true) -> void:
 		world.arrive(p)
 
 
-## Filet de sécurité : si le sol devant le joueur n'est pas encore chargé (réseau ou stockage lent), le jeu attend au lieu de le laisser tomber.
+func _solid(p: Vector3) -> bool:
+	return world.city.ready_at(p) and world.region.ready_at(p)
+
+
+## Filet de sécurité : si le sol devant le joueur n'est pas encore chargé, le jeu attend au lieu de le laisser tomber.
 func _ground(p: Vector3, v: Vector3) -> void:
 	var late := false
 	if _late:                                     # à l'arrêt forcé, on juge sur l'élan d'avant ; à pied, changer de direction libère
@@ -267,8 +243,8 @@ func _ground(p: Vector3, v: Vector3) -> void:
 		var m := controls.move
 		if ride == null and (Vector3(cos(rig.yaw), 0, -sin(rig.yaw)) * m.x + Vector3(-sin(rig.yaw), 0, -cos(rig.yaw)) * m.y).dot(v) < 0.1:
 			v = Vector3.ZERO
-	if room == "" and not _busy and _hold == Vector3.INF:
-		late = not (world.city.ready_at(p) and world.city.ready_at(p + v * 0.45) and world.city.ready_at(p + v * 0.9))
+	if not _busy and _hold == Vector3.INF and not hero.flying and coach == null:
+		late = not (_solid(p) and _solid(p + v * 0.45) and _solid(p + v * 0.9))
 	if late:
 		hud.tip("Le quartier se charge…", "map", 0.5)
 	if late == _late:
@@ -284,155 +260,159 @@ func _ground(p: Vector3, v: Vector3) -> void:
 		hero.set_physics_process(not late)
 
 
-## Le voyage est fini : la ville se charge de nouveau autour du joueur.
 func release() -> void:
 	_hold = Vector3.INF
 	_dry.clear()
 
 
-## Place le joueur quelque part, à pied.
-func drop_at(p: Vector3, yaw: float) -> void:
+## Place le joueur quelque part, à pied. Avec lift, il arrive en vol à cette hauteur.
+func drop_at(p: Vector3, yaw: float, lift := 0.0) -> void:
+	_off_board()
 	await bring(p)
-	act = {}                                      # ce qu'on pouvait faire là-bas ne vaut plus ici
+	act = {}
 	act2 = {}
 	hud.prompt = {}
 	hud.second = {}
-	var q := world.stand(p)
 	hero.set_active(true)
-	hero.teleport(q, yaw)
+	if lift > 0.0:
+		hero.teleport(Vector3(p.x, maxf(world.region.h(p.x, p.z), 0.0) + lift, p.z), yaw)
+		hero.fly(true)
+		hero.vel = Vector3.ZERO
+		_safe = Vector3(p.x, 0, p.z)
+	else:
+		hero.fly(false)
+		var q := world.stand(p)
+		hero.teleport(q, yaw)
+		_safe = q
 	release()
-	_safe = q
 	rig.yaw = wrapf(yaw + PI, -PI, PI)
-	rig.pitch = -0.12
+	rig.pitch = -0.42 if lift > 0.0 else -0.12
 	rig.mode = Rig.FOOT
 	rig.cut()
 
 
-# ---------- parties ----------
-func new_game(first: String) -> void:
+## Aller à un endroit de la carte : dans la rue la plus proche, face au lieu, ou au-dessus.
+func travel(p: Vector3, nm := "", lift := 0.0) -> void:
+	if _busy:
+		return
+	var view := Vector3.INF
+	for d: Dictionary in Places.all:
+		if d.n == nm and d.v.is_finite():
+			view = d.v
+	_busy = true
+	menus.close_all()
+	await fade_out(nm if nm != "" else "On y va…")
+	if lift > 0.0:
+		var o := (view - p).normalized() * maxf(lift * 1.5, view.distance_to(p)) if view.is_finite() else Vector3(0, 0, lift * 1.5)
+		await drop_at(p + Vector3(o.x, 0, o.z), atan2(-o.x, -o.z), lift)
+	elif not world.lines.platform(nm).is_empty():
+		var q := world.lines.platform(nm)
+		await drop_at(q[0], q[1])
+		hero.teleport(q[0], q[1])
+		rig.cut()
+	elif view.is_finite():                                         # un point de vue choisi, face au monument
+		await drop_at(Vector3(view.x, world.region.h(view.x, view.z), view.z), atan2(p.x - view.x, p.z - view.z))
+	else:
+		var s := world.region.nearest_street(p, 700.0)
+		if s.is_empty():
+			await drop_at(p, 0.0)
+		else:
+			var side := Vector3(-s.dir.z, 0, s.dir.x)
+			if side.dot(p - s.pos) < 0.0:
+				side = -side
+			var q: Vector3 = s.pos + side * (s.w * 0.5 + (1.1 if s.cls < 9 else 0.0))
+			await drop_at(Vector3(q.x, world.region.h(q.x, q.z), q.z), atan2(p.x - q.x, p.z - q.z) if s.d > 2.0 else atan2(s.dir.x, s.dir.z))
+	mode = PLAY
+	_busy = false
+	if nm != "":
+		hud.announce(nm, where(at()), Ui.YELLOW, 3.5)
+	save()
+	await fade_in(0.5)
+
+
+func where(p: Vector3) -> String:
+	var q := Places.nearest(p, ["quartier", "commune"], 2600.0)
+	return q.n if not q.is_empty() else "Région de Dakar"
+
+
+# ---------- entrer et sortir ----------
+func enter() -> void:
 	if _busy:
 		return
 	_busy = true
-	await fade_out("Dakar, un matin…")
-	_wipe()
-	state = State.new()
-	state.name = first if first.strip_edges() != "" else "Modou"
-	_bind()
-	world.light.hour = 7.55
-	world.light.day = 1
-	world.light.rain = 0.0; world.light.rain_target = 0.0; world.light.cloud = 0.3; world.light.cloud_target = 0.3; world.light.haze = 0.3; world.light.haze_target = 0.3
-	world.light.keep_weather(420.0)                  # le premier matin est beau : le temps tourne plus tard
-	menus.close_all()
-	hero.dress("jean")
-	await drop_at(START, START_YAW)
-	playing = true
-	mode = PLAY
-	hud._shown_money = state.money
-	story.begin()
-	hud.root.visible = true
-	_busy = false
-	await fade_in(1.2)
-	save(true)
-
-
-func resume() -> bool:
-	if _busy:
-		return false
 	var s := State.read()
-	if s == null:
-		return false
-	_busy = true
-	await fade_out("On reprend…")
+	var first := s == null
+	state = s if s else State.new()
+	await fade_out("Dakar" if first else "On reprend…")
 	_wipe()
-	state = s
-	_bind()
 	var l := world.light
-	l.hour = s.hour
-	l.day = s.day
-	l.cloud = s.weather[0]; l.cloud_target = l.cloud
-	l.haze = s.weather[1]; l.haze_target = l.haze
-	l.rain = s.weather[2]; l.rain_target = l.rain
-	l.keep_weather(150.0)
+	l.hour = state.hour
+	l.day = state.day
+	l.cloud = state.weather[0]; l.cloud_target = l.cloud
+	l.haze = state.weather[1]; l.haze_target = l.haze
+	l.rain = state.weather[2]; l.rain_target = l.rain
+	l.keep_weather(600.0)
 	menus.close_all()
-	hero.dress(s.outfit)
-	await drop_at(s.pos, s.yaw)
+	hero.dress(state.outfit)
+	if first:
+		await drop_at(START, START_YAW)
+	else:
+		await drop_at(state.pos, state.yaw, maxf(state.pos.y - world.region.h(state.pos.x, state.pos.z), 3.0) if state.flying else 0.0)
 	playing = true
 	mode = PLAY
-	hud._shown_money = state.money
-	story.restore()
-	for k: String in s.rides:
-		var q: Dictionary = s.rides[k]
-		park(k, Vector3(q.pos[0], q.pos[1], q.pos[2]), q.yaw)
-	if s.room != "":
-		rooms.enter(s.room, true)
+	for k: String in state.rides:
+		if Ride.SPEC.has(k):
+			var q: Dictionary = state.rides[k]
+			park(k, Vector3(q.pos[0], q.pos[1], q.pos[2]), q.yaw)
 	hud.root.visible = true
 	_busy = false
-	await fade_in(0.9)
-	return true
-
-
-func _bind() -> void:
-	state.changed.connect(_changed)
-	state.levelled.connect(func(k: String, l: int) -> void:
-		hud.toast("%s : niveau %d" % [State.SKILLS[k], l], "trending_up", Ui.YELLOW, 4.0)
-		sound.play("niveau", -6.0))
-	state.ranked.connect(func(r: int) -> void:
-		hud.announce(State.RANKS[r], "Ta réputation au Plateau a changé", Ui.YELLOW, 4.0)
-		sound.play("niveau", -4.0))
-
-
-func _changed(what: String, d: float) -> void:
-	if not playing:
-		return
-	if what == "money":
-		hud.flash("money")
-		hud.toast(("+" if d > 0 else "") + Ui.francs(int(d)), "payments", Ui.GREEN.lightened(0.4) if d > 0 else Ui.RED.lightened(0.25), 2.6)
-		sound.play("pieces" if d > 0 else "paie", -8.0)
-	elif what == "body":
-		hud.flash("body")
-	elif what == "hurt":
-		hud.flash("hurt")
-	elif what.begins_with("trust:") and absf(d) >= 1.0:
-		hud.toast("%s %s%d" % [Cast.NAMES[what.substr(6)], "+" if d > 0 else "−", absi(int(d))], "favorite", Ui.RED.lightened(0.25) if d > 0 else Ui.MUTED, 3.0)
+	await fade_in(1.0)
+	if first:
+		hud.tip("Bienvenue à Dakar ! Touche la carte pour aller où tu veux. Le bouton ⇈ te fait voler." if controls.touch else "Bienvenue à Dakar ! %s : voler. %s : carte et téléportation. %s : véhicules, heure, tenues." % [controls.key("fly"), controls.key("map"), controls.key("book")], "explore", 12.0)
+	save()
 
 
 func _wipe() -> void:
 	playing = false
 	_late = false
-	if room != "":
-		rooms.leave(true)
-	ride = null
+	_off_board()
 	for k: String in rides:
 		rides[k].queue_free()
 	rides.clear()
-	cast.clear()
-	jobs.reset()
-	story.reset()
 	bubbles.clear()
 	waypoint = Vector3.INF
-	_route_to = Vector3.INF
-	hud.path = PackedVector3Array()
 	hud.toasts.clear()
 	hud.banner = {}
-	hud.gauge = {}
-	talk.shut()
 	hero.frozen = false
 	hero.goal = Vector3.INF
 	controls.clear()
 
 
-func save(silent := false) -> bool:
-	if not playing or _busy or mode == TALK:
+## Quitte véhicule, train ou bus, sans animation.
+func _off_board() -> void:
+	coach = null
+	rig.seat = Callable()
+	if ride:
+		var r := ride
+		ride = null
+		var d := r.driver
+		r.leave()
+		if d:
+			d.queue_free()
+		r.freeze = true
+
+
+func save() -> bool:
+	if not playing or _hold != Vector3.INF:
 		return false
 	var s := state
-	var p := at() if room == "" else rooms.outside()
+	s.pos = at()
 	if ride:
 		var e: Variant = ride.exit_spot(world)
 		if e != null:
-			p = e
-	s.pos = p
+			s.pos = e
+	s.flying = hero.flying and ride == null and coach == null
 	s.yaw = heading()
-	s.room = room
 	s.hour = world.light.hour
 	s.day = world.light.day
 	s.weather = [world.light.cloud, world.light.haze, world.light.rain]
@@ -440,21 +420,21 @@ func save(silent := false) -> bool:
 	for k: String in rides:
 		var t: Vector3 = rides[k].global_position
 		s.rides[k] = {pos = [t.x, t.y, t.z], yaw = rides[k].global_rotation.y}
-	var ok := s.write()
-	if not silent:
-		hud.toast("Partie sauvegardée" if ok else "La sauvegarde a échoué", "save" if ok else "info", Ui.SKY if ok else Ui.RED, 2.4)
-	return ok
+	return s.write()
 
 
 func to_menu() -> void:
 	if _busy:
 		return
-	save(true)
+	save()
 	_busy = true
 	await fade_out("DAKAR LIFE")
 	_wipe()
+	hero.fly(false)
 	hero.set_active(false)
 	mode = MENU
+	await bring(Vector3(-118, 0, -620), false)
+	release()
 	_menu_open()
 	hud.root.visible = false
 	touch.root.visible = false
@@ -466,7 +446,7 @@ func to_menu() -> void:
 
 func quit() -> void:
 	if playing:
-		save(true)
+		save()
 	Prefs.write()
 	get_tree().quit()
 
@@ -481,8 +461,24 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST: menus.back()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			if playing and mode == PLAY and not bot and (OS.has_feature("mobile") or OS.has_feature("web")):
-				save(true)
+				save()
 				menus.pause()
+
+
+# ---------- voler ----------
+func toggle_fly() -> void:
+	if ride or coach or _busy or not hero.active or _late:
+		return
+	hero.fly(not hero.flying)
+	if hero.flying:
+		hud.toast("Mode vol : regarde où tu veux aller", "keyboard_double_arrow_up", Ui.YELLOW, 2.6)
+		sound.play("saut", -8.0)
+	_scan_t = 0.0
+
+
+func next_gear() -> void:
+	hero.gear = (hero.gear + 1) % Hero.FLY.size()
+	hud.toast("Vitesse %d sur %d : %d km/h" % [hero.gear + 1, Hero.FLY.size(), int(Hero.FLY[hero.gear] * 3.6)], "speed", Ui.SKY, 2.0)
 
 
 # ---------- véhicules ----------
@@ -499,16 +495,48 @@ func park(id: String, p: Vector3, yaw: float) -> Ride:
 	return r
 
 
-func board(r: Ride) -> void:
+## Fait venir un véhicule dans la rue la plus proche, et y monte.
+func summon(id: String) -> void:
+	if _busy or coach:
+		return
+	menus.close_all()
+	if ride:
+		_off_board()
+		hero.set_active(true)
+	var p := at()
+	var s := world.region.nearest_street(p, 260.0)
+	if s.is_empty():
+		hud.toast("Aucune rue près d'ici", "do_not_disturb_on", Ui.RED, 2.4)
+		return
+	_busy = true
+	await fade_out("")
+	hero.fly(false)
+	await bring(s.pos)
+	var f: Vector3 = s.dir if s.dir.dot(hero.facing()) >= 0.0 else -s.dir
+	var q: Vector3 = s.pos + Vector3(-f.z, 0, f.x) * (minf(s.w * 0.25, 1.8) if s.w > 5.0 else 0.0)
+	var y := world.high_ground(Vector3(q.x, world.region.h(q.x, q.z), q.z)).y
+	if absf(y - world.region.h(q.x, q.z)) > 1.5:
+		y = world.region.h(q.x, q.z)
+	var r := park(id, Vector3(q.x, y + 0.4, q.z), atan2(f.x, f.z))
+	release()
+	_safe = Vector3(q.x, y, q.z)
+	_busy = false
+	hero.set_active(true)
+	hero.teleport(Vector3(q.x, y, q.z), atan2(f.x, f.z))
+	await board(r, true)
+	await fade_in(0.4)
+
+
+func board(r: Ride, at_once := false) -> void:
 	if ride or _busy or mode != PLAY:
 		return
 	_busy = true
 	hero.frozen = true
-	var side := r.global_transform * Vector3(r.width * 0.5 + 0.42, 0, 0.1 if r.has_cabin else 0.0)
-	if not bot:
+	if not bot and not at_once:
+		var side := r.global_transform * Vector3(r.width * 0.5 + 0.42, 0, 0.1 if r.has_cabin else 0.0)
 		var other := r.global_transform * Vector3(-r.width * 0.5 - 0.42, 0, 0.1)
-		if hero.global_position.distance_to(other) + 0.6 < hero.global_position.distance_to(side) or not r.has_cabin:
-			side = other if hero.global_position.distance_to(other) < hero.global_position.distance_to(side) else side
+		if hero.global_position.distance_to(other) + (0.6 if r.has_cabin else 0.0) < hero.global_position.distance_to(side):
+			side = other
 		hero.goal = side
 		var t := 0.0
 		while hero.goal != Vector3.INF and t < 1.6:
@@ -537,7 +565,6 @@ func board(r: Ride) -> void:
 	controls.clear()
 	_scan_t = 0.0
 	_busy = false
-	story.boarded(r)
 
 
 func leave() -> void:
@@ -549,8 +576,6 @@ func leave() -> void:
 	var p: Variant = ride.exit_spot(world)
 	if p == null:
 		hud.toast("Pas de place pour descendre ici", "do_not_disturb_on", Ui.RED, 2.0)
-		return
-	if not jobs.may_leave():
 		return
 	var r := ride
 	ride = null
@@ -569,28 +594,41 @@ func leave() -> void:
 	get_tree().create_timer(0.5).timeout.connect(func() -> void:
 		if is_instance_valid(r) and ride != r:
 			r.freeze = true)
-	story.left(r)
 
 
-func _crash(k: float, other: Object, r: Ride) -> void:
-	if r != ride:
+func _crash(k: float, _other: Object, r: Ride) -> void:
+	if r == ride:
+		sound.play("choc", clampf(-14.0 + k * 3.0, -14.0, 0.0), randf_range(0.85, 1.1))
+		rig.shake = clampf(k * 0.22, 0.2, 1.0)
+
+
+# ---------- TER et BRT ----------
+func ride_coach(c: Variant) -> void:
+	hero.set_active(false)
+	coach = c
+	rig.seat = c.seat
+	rig.follow(Rig.RIDER)
+	rig.yaw = wrapf(c.yaw() + PI * 0.5, -PI, PI)
+	rig.pitch = -0.05
+	controls.clear()
+	sound.play("bus_porte", -4.0)
+	hud.announce(c.line_name(), "Prochain arrêt : " + c.next_name(), c.color(), 4.0)
+	_scan_t = 0.0
+
+
+func leave_coach() -> void:
+	if not coach.open():
+		hud.toast("On descend à l'arrêt : " + coach.next_name(), "do_not_disturb_on", Ui.YELLOW, 2.2)
 		return
-	sound.play("choc", clampf(-14.0 + k * 3.0, -14.0, 0.0), randf_range(0.85, 1.1))
-	rig.shake = clampf(k * 0.22, 0.2, 1.0)
-	jobs.jolt(clampf(k * 0.06, 0.03, 0.35))
-	if k > 5.0:
-		state.hurt(clampf((k - 4.0) * 0.035, 0.0, 0.25))
-	if other is AnimatableBody3D and k > 1.0:
-		state.renown(-1.5)
-		hud.toast("Accrochage : ta réputation en prend un coup", "directions_car", Ui.RED, 3.0)
-
-
-func _landed(v: float) -> void:
-	sound.play("atterrit", clampf(-16.0 + v, -14.0, -3.0))
-	if v > 8.2:
-		var h := clampf((v - 8.2) * 0.075, 0.03, 0.5)
-		state.hurt(h)
-		rig.shake = 0.7
+	var q: Transform3D = coach.door()
+	coach = null
+	rig.seat = Callable()
+	hero.set_active(true)
+	hero.teleport(q.origin, q.basis.get_euler().y)
+	_safe = q.origin
+	rig.follow(Rig.FOOT)
+	sound.play("bus_porte", -4.0)
+	controls.clear()
 
 
 # ---------- boucle ----------
@@ -604,20 +642,27 @@ func _process(dt: float) -> void:
 	rig.update(dt)
 	if ride:
 		ride.inside(rig.mode == Rig.CAR and rig.car_view == 2 and ride.has_cabin, world.level == 2)
-	if room == "":
-		world.draw()
+	_air()
+	world.draw()
 	_quality(dt)
-	if room == "" and world.light.rain > 0.02:
-		_rain.visible = true
+	_rain.visible = world.light.rain > 0.02
+	if _rain.visible:
 		(_rain.material_override as ShaderMaterial).set_shader_parameter("amount", world.light.rain)
 		(_rain.material_override as ShaderMaterial).set_shader_parameter("eye", rig.cam.global_position)
-	else:
-		_rain.visible = false
 
 
-## Peuple d'un coup la place qu'on voit derrière le menu.
+## En altitude, l'air est plus clair et on voit plus loin.
+func _air() -> void:
+	var y := rig.cam.global_position.y
+	var k := clampf((y - 60.0) / 1500.0, 0.0, 1.0)
+	world.light.thin = lerpf(1.0, 0.30, sqrt(k))
+	world.light.env.fog_density = world.light.fog * world.light.thin
+	rig.cam.near = lerpf(0.12, 1.2, clampf((y - world.region.h(rig.cam.global_position.x, rig.cam.global_position.z) - 25.0) / 80.0, 0.0, 1.0)) if hero.flying else 0.12
+	rig.cam.far = lerpf(world.far(), 46000.0, k)
+
+
 func _menu_open() -> void:
-	var l := world.light                       # une fois pour toutes : ensuite, l'heure et le temps sont ceux de la partie chargée
+	var l := world.light                       # une fois pour toutes : ensuite, l'heure et le temps sont ceux de la visite
 	l.paused = true
 	l.hour = 8.6
 	l.rain = 0.0; l.rain_target = 0.0; l.cloud = 0.34; l.cloud_target = 0.34; l.haze = 0.25; l.haze_target = 0.25
@@ -625,8 +670,7 @@ func _menu_open() -> void:
 	world.arrive(Vector3(-118, 0, -620))
 
 
-## Fond du menu : le rond-point de la gare, au matin. La partie commence au même endroit, donc ses dalles sont déjà chargées.
-## La gare reste dans la moitié droite de l'image, à côté des boutons.
+## Fond du menu : le rond-point de la gare, au matin.
 func _menu_view(dt: float) -> void:
 	_menu_t += dt
 	var a := sin(_menu_t * 0.055)
@@ -644,39 +688,50 @@ func _play(dt: float) -> void:
 		return
 	var p := at()
 	_hit_cool -= dt
-	if room == "" and _hold == Vector3.INF:
+	_edge_t -= dt
+	if _hold == Vector3.INF:
 		world.focus = p
 	var v := Vector3.ZERO
 	if ride:
 		v = ride.linear_velocity
-		world.city.ahead = v * 2.2
+		world.ahead(v * 2.2)
+	elif coach:
+		world.ahead(coach.velocity() * 3.0)
 	else:
-		world.city.ahead = hero.velocity * 1.4
-	world.light.paused = mode in [TALK, PANEL] or not playing
+		v = hero.vel if hero.flying else hero.velocity
+		world.ahead((v * 1.4).limit_length(500.0))
+	world.light.paused = mode == PANEL
 	_ground(p, v)
 	_surround(p, v)
-	_body(dt)
-	_inputs(dt)
-	cast.tick(dt)
-	story.tick(dt)
-	jobs.tick(dt)
-	rooms.tick(dt)
-	limits.tick(dt)
+	if ride == null and hero.active and not hero.flying:
+		state.metres += hero.walked
+		if hero.is_on_floor() and hero.speed > 0.5:       # bruit des pas
+			var n := int(hero.person.travelled * 2.0)
+			if n != _step:
+				_step = n
+				sound.play("pas_sable" if sandy(hero.global_position) > 0.45 else "pas_dalle", lerpf(-22.0, -11.0, clampf(hero.speed / 6.0, 0.0, 1.0)), randf_range(0.92, 1.08))
+		if hero.global_position.distance_squared_to(_safe) > 9.0 and hero.is_on_floor() and p.y > 0.3:
+			_safe = hero.global_position
+	hero.walked = 0.0
+	_inputs()
 	_scan_t -= dt
 	if _scan_t <= 0.0:
 		_scan_t = 0.12
 		_scan(p)
-	_guide(dt, p)
+	if waypoint != Vector3.INF and Vector2(waypoint.x - p.x, waypoint.z - p.z).length() < 14.0:
+		waypoint = Vector3.INF
+		hud.toast("Repère atteint", "flag", Ui.SKY)
 	for i in range(bubbles.size() - 1, -1, -1):
 		bubbles[i][2] -= dt
 		if bubbles[i][2] <= 0.0:
 			bubbles.remove_at(i)
-	hud.root.visible = mode in [PLAY, TALK]
+	hud.root.visible = mode == PLAY and not hud.hidden
 	hud.tick(dt)
 	touch.tick(dt)
 	sound.street(dt)
-	sound.motor(ride if mode in [PLAY, TALK] else null, dt)
-	_tunes(dt)
+	sound.motor(ride if mode == PLAY else null, dt)
+	_tune_t = fmod(_tune_t + dt, 240.0)               # la musique laisse de longs moments à la ville
+	sound.music(("nuit" if world.light.night > 0.55 else "jour") if _tune_t < 150.0 else "")
 	for k: String in rides:                      # un véhicule garé ne bouge pas, et ne tombe pas quand le sol n'est plus chargé
 		var r: Ride = rides[k]
 		r.rain = world.light.rain
@@ -689,47 +744,35 @@ func _play(dt: float) -> void:
 			_dry.append(ride.global_transform)
 			if _dry.size() > 2:
 				_dry.pop_front()
-	if room == "" and p.y < -0.9 and not _busy and _hold == Vector3.INF:
+	if p.y < -0.9 and not _busy and _hold == Vector3.INF and not hero.flying and coach == null:
 		_soaked()
-
-
-## La musique de rue laisse de longs moments à la ville : deux tours de morceau, puis une minute et demie de sons d'ambiance.
-func _tunes(dt: float) -> void:
-	if room != "":
-		sound.music("interieur")
-	elif jobs.busy_tune() != "":
-		sound.music(jobs.busy_tune())
-	else:
-		_tune_t = fmod(_tune_t + dt, 240.0)
-		sound.music(("nuit" if world.light.night > 0.55 else "jour") if _tune_t < 150.0 else "")
 
 
 ## Dit à la circulation et à la foule où se trouve le joueur.
 func _surround(p: Vector3, v: Vector3) -> void:
 	var t := world.traffic
 	t.obstacles.clear()
-	if room != "":
-		world.crowd.hero = Vector3.INF
-		world.crowd.car = {}
+	t.mine = []
+	world.crowd.car = {}
+	world.crowd.hero = Vector3.INF
+	if coach or hero.flying and p.y > world.region.h(p.x, p.z) + 3.0:
 		return
 	if ride:
 		_box(ride, v.length())
 		var f := ride.global_basis.z
 		f.y = 0.0
 		world.crowd.car = {pos = p, dir = f.normalized(), v = ride.fwd_speed, half_l = ride.length * 0.5, half_w = ride.width * 0.5}
-		world.crowd.hero = Vector3.INF
 	else:
 		t.obstacles.append([p, 0.4, 0.0])
 		if hero.speed > 0.6:                    # il va traverser : les voitures le voient venir
 			t.obstacles.append([p + hero.facing() * hero.speed * 0.7, 0.35, 0.0])
-		world.crowd.car = {}
 		world.crowd.hero = p
 	for k: String in rides:
 		if rides[k] != ride and rides[k].global_position.distance_to(p) < 160.0:
 			_box(rides[k], 0.0)
-	t.mine = _heading_for(ride) if ride else []
-	# choc avec un véhicule en marche
-	if ride == null and _hit_cool <= 0.0 and mode == PLAY:
+	if ride:
+		t.mine = _heading_for(ride)
+	elif _hit_cool <= 0.0 and mode == PLAY:       # une voiture touche le piéton : elle l'écarte, sans le blesser
 		for c in t.cars:
 			if c.v < 1.4 or c.xf.origin.distance_squared_to(p) > 90.0:
 				continue
@@ -737,11 +780,8 @@ func _surround(p: Vector3, v: Vector3) -> void:
 			var d: Dictionary = world.fleet.data.dims[Fleet.MODELS[c.model]]
 			if absf(q.x) < d.W * 0.5 + 0.3 and q.z > d.L * 0.5 - 0.7 and q.z < d.L * 0.5 + 0.38 and q.y > -0.8 and q.y < 1.6:
 				_hit_cool = 2.5
-				state.hurt(clampf(c.v * 0.05, 0.06, 0.45))
-				rig.shake = 0.9
-				sound.play("choc", -8.0)
-				hero.person.gesture("land")
-				hud.toast("Attention à la route !", "directions_car", Ui.RED, 2.4)
+				rig.shake = 0.6
+				sound.play("choc", -10.0)
 				var side := c.xf.basis.x * signf(q.x if absf(q.x) > 0.01 else 1.0)
 				hero.global_position += Vector3(side.x, 0, side.z) * 0.5
 				break
@@ -776,56 +816,17 @@ func _heading_for(r: Ride) -> Array:
 	return o
 
 
-func _body(dt: float) -> void:
-	var s := state
-	if mode == PLAY:
-		var use := 0.0
-		if ride == null:
-			var d := hero.speed
-			use = 0.00016 + (0.0 if d < 0.4 else (0.00030 if d < 2.0 else (0.0011 if d < 5.0 else 0.0026)))
-			use *= 1.0 - s.level("marche") * 0.05
-			var m := hero.walked
-			hero.walked = 0.0
-			s.stats.metres = float(s.stats.metres) + m
-			s.skills.marche = float(s.skills.marche)
-			if m > 0.0:
-				s.train("marche", m * 0.010)
-		else:
-			use = 0.00020
-			s.train("volant", absf(ride.fwd_speed) * dt * 0.006 * (0.0 if ride.skid > 0.3 else 1.0))
-		var before := s.energy
-		s.energy = maxf(0.0, s.energy - use * dt)
-		if before > 0.15 and s.energy <= 0.15:
-			hud.tip("Tu fatigues. Mange, bois un café Touba ou va dormir.", "bolt", 6.0)
-		if s.energy > 0.5 and s.health < 1.0 and s.health > 0.0:
-			s.health = minf(1.0, s.health + dt * 0.0016)
-	hero.energy = s.energy
-	if ride:
-		ride.grip_bonus = s.level("volant") * 0.012
-	if s.health <= 0.0 and not _busy and mode == PLAY:
-		_faint()
-	# bruit des pas
-	if ride == null and hero.active and hero.is_on_floor() and hero.speed > 0.5:
-		var n := int(hero.person.travelled * 2.0)
-		if n != _step:
-			_step = n
-			var soft := room == "" and sandy(hero.global_position) > 0.45
-			sound.play("pas_sable" if soft else "pas_dalle", lerpf(-22.0, -11.0, clampf(hero.speed / 6.0, 0.0, 1.0)), randf_range(0.92, 1.08))
-		if hero.global_position.distance_squared_to(_safe) > 9.0:
-			_safe = hero.global_position
-
-
 func sandy(p: Vector3) -> float:
-	var u := MapView.uv(p) * 512.0
+	var u := (Vector2(p.x, p.z) + Vector2(832, 832)) / 1536.0 * 512.0
 	if u.x < 0.0 or u.y < 0.0 or u.x >= 512.0 or u.y >= 512.0:
 		return 1.0
 	return _sand.get_pixel(int(u.x), int(u.y)).r
 
 
-func _inputs(_dt: float) -> void:
+func _inputs() -> void:
 	var free := mode == PLAY and not _busy
-	controls.enabled = free or mode == PHOTO
-	var grab := (mode == PLAY or mode == PHOTO) and not controls.touch and not bot
+	controls.enabled = free
+	var grab := mode == PLAY and not controls.touch and not bot
 	var want := Input.MOUSE_MODE_CAPTURED if grab else Input.MOUSE_MODE_VISIBLE
 	controls.want_mouse = grab
 	if controls.web:
@@ -833,39 +834,42 @@ func _inputs(_dt: float) -> void:
 	elif Input.mouse_mode != want and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = want
 	if not free:
-		if mode == PHOTO:
-			if controls.took("act"):
-				jobs.shoot()
-			elif controls.took("ride") or controls.took("pause"):
-				jobs.stop_photo()
-			elif controls.took("cam"):
-				rig.toggle()
-		else:
-			controls.took("act"); controls.took("ride"); controls.took("jump")
+		for a: String in ["act", "ride", "jump", "fly", "fast", "cam"]:
+			controls.took(a)
+		return
+	if hud.hidden and (controls.took("pause") or controls.took("book") or controls.took("map")):      # interface masquée : on la remet d'abord
+		hud.hidden = false
 		return
 	if controls.took("pause"):
 		menus.pause()
 		return
 	if controls.took("map"):
-		menus.book("carte")
+		menus.atlas()
 		return
 	if controls.took("book"):
-		menus.book("missions")
+		menus.tools()
 		return
+	if controls.took("fly"):
+		toggle_fly()
+	if controls.took("fast") and hero.flying:
+		next_gear()
+	if hero.flying:
+		controls.took("jump")
 	if controls.took("cam"):
 		rig.toggle()
 	if controls.took("ride"):
-		if ride:
+		if coach:
+			leave_coach()
+		elif ride:
 			leave()
 		elif not act2.is_empty():
 			(act2.fn as Callable).call()
 	if controls.took("act") and not act.is_empty():
 		(act.fn as Callable).call()
-	if ride:
-		if controls.horn and not (_horn and _horn.playing):
-			sound.play("klaxon_moto" if ride.model == "moto" else "klaxon", -3.0)
-			_horn = sound._pool[(sound._next + 9) % 10]
-			_shoo()
+	if ride and controls.horn and not (_horn and _horn.playing):
+		sound.play("klaxon_moto" if ride.model == "moto" else "klaxon", -3.0)
+		_horn = sound._pool[(sound._next + 9) % 10]
+		_shoo()
 
 
 ## Un navigateur ne prête la souris qu'après un clic, et la touche Échap la lui rend : on en profite pour ouvrir la pause.
@@ -907,73 +911,44 @@ func _shoo() -> void:
 func _scan(p: Vector3) -> void:
 	act = {}
 	act2 = {}
+	hud.prompt = {}
+	hud.second = {}
 	if mode != PLAY or _busy:
-		hud.prompt = {}
-		hud.second = {}
 		return
-	var list: Array = []
-	if ride == null:
-		var f := hero.facing()
-		for id: String in cast.people:
-			var q := cast.at(id)
-			var d := Vector2(q.x - p.x, q.z - p.z).length()
-			if d < 2.5 and absf(q.y - p.y) < 1.6 and story.speaks(id):
-				var ahead := (q - p).normalized().dot(f) > 0.1 or d < 0.7
-				list.append({label = "Parler à " + Cast.NAMES[id], icon = "forum", d = d - (1.2 if ahead else 0.0), fn = story.meet.bind(id)})
-		list.append_array(rooms.actions(p, f))
-		list.append_array(jobs.actions(p, f))
-		if room == "":
-			for k: String in rides:
-				var r: Ride = rides[k]
-				var q := r.global_transform.affine_inverse() * p
-				if absf(q.x) < r.width * 0.5 + 1.4 and absf(q.z) < r.length * 0.5 + 1.0 and absf(q.y) < 1.5 and story.may_drive(k):
-					act2 = {label = "Conduire" if k != "moto" else "Monter", icon = "directions_car" if k != "moto" else "two_wheeler", key = controls.key("ride"), fn = board.bind(r)}
-			var c := world.crowd
-			var v := c.vendor(p)
-			if v:
-				var kind: String = Crowd.VENDORS[v.kind]
-				if not (Goods.STOCK[kind] as Array).is_empty():
-					list.append({label = "Acheter", icon = "shopping_bag", d = v.people[0].pos.distance_to(p) * 0.5, fn = _shop.bind(v)})
-				elif not _greeted.has(v.people[0]):
-					list.append({label = "Saluer", icon = "waving_hand", d = 1.0, fn = _greet.bind(v.people[0])})
-			var d := c.facing(p, f)
-			if d and not _greeted.has(d) and (v == null or not d in v.people):
-				list.append({label = "Saluer", icon = "waving_hand", d = d.pos.distance_to(p) + 0.6, fn = _greet.bind(d)})
-			var i := near_stop(p, 4.0)
-			if i >= 0:
-				list.append({label = "Prendre le bus", icon = "directions_bus", d = 1.6, fn = menus.bus.bind(i)})
-			var b := _bench(p)
-			if b:
-				list.append({label = "S'asseoir", icon = "chair", d = 0.3 + 0.8 * b.pos.distance_to(p), fn = _sit.bind(b)})
-	else:
-		list.append_array(jobs.drive_actions(p))
+	if coach:
+		act2 = {label = "Descendre", icon = "logout", key = controls.key("ride"), fn = leave_coach}
+		hud.second = act2
+		return
+	if ride:
 		act2 = {label = "Descendre", icon = "logout", key = controls.key("ride"), fn = leave}
+		return
+	if hero.flying:
+		return
+	var f := hero.facing()
+	for k: String in rides:
+		var r: Ride = rides[k]
+		var q := r.global_transform.affine_inverse() * p
+		if absf(q.x) < r.width * 0.5 + 1.4 and absf(q.z) < r.length * 0.5 + 1.0 and absf(q.y) < 1.5:
+			act2 = {label = "Conduire" if k != "moto" else "Monter", icon = "directions_car" if k != "moto" else "two_wheeler", key = controls.key("ride"), fn = board.bind(r)}
+	var list: Array = []
+	var c: Variant = world.lines.near(p)
+	if c:
+		list.append({label = "Monter dans le " + c.kind, icon = "train" if c.kind == "TER" else "directions_bus", d = -5.0, fn = ride_coach.bind(c)})
+	var d := world.crowd.facing(p, f)
+	if d and not _greeted.has(d):
+		list.append({label = "Saluer", icon = "waving_hand", d = d.pos.distance_to(p) + 0.6, fn = _greet.bind(d)})
+	var b := _bench(p)
+	if b:
+		list.append({label = "S'asseoir", icon = "chair", d = 0.3 + 0.8 * b.pos.distance_to(p), fn = _sit.bind(b)})
 	var best := 1e9
 	for q: Dictionary in list:
 		if q.d < best:
 			best = q.d
 			act = q
-	if ride == null and act2.is_empty():          # deuxième geste possible au même endroit : la photo d'abord, sinon le plus proche
-		best = 1e9
-		for q: Dictionary in list:
-			var w: float = q.d - (50.0 if q.has("photo") and q.d < 2.5 else 0.0)
-			if q != act and q.label != act.label and w < best:
-				best = w
-				act2 = q
-		if not act2.is_empty():
-			act2.key = controls.key("ride")
 	if not act.is_empty():
 		act.key = controls.key("act")
 	hud.prompt = act
-	hud.second = act2 if ride == null else {}
-
-
-func near_stop(p: Vector3, reach: float) -> int:
-	var r := world.roads
-	for i in r.stop_pos.size():
-		if r.stop_pos[i].distance_to(p) < reach:
-			return i
-	return -1
+	hud.second = act2
 
 
 func _bench(p: Vector3) -> Crowd.Place:
@@ -992,27 +967,14 @@ func _greet(d: Crowd.Ped) -> void:
 	hero.heading = atan2(to.x, to.z)
 	world.crowd.answer(d, hero.global_position, Chatter.GREET[randi() % Chatter.GREET.size()], 3.0)
 	sound.voice("passant%d" % (d.kind))
-	state.stats.saluts = int(state.stats.saluts) + 1
-	state.train("tchatche", 2.0)
-	state.renown(0.25)
-	jobs.greeted(d)
 	_scan_t = 0.0
 
 
-func _shop(v: Crowd.Place) -> void:
-	var d := v.people[0]
-	world.crowd.answer(d, hero.global_position, Chatter.VENDOR[Crowd.VENDORS[v.kind]][0], 4.0)
-	if jobs.vendor(v):
-		return
-	menus.shop(Crowd.VENDORS[v.kind], d)
-
-
-## S'asseoir : on souffle un peu, le temps passe plus vite, l'énergie remonte doucement.
+## S'asseoir : on regarde passer la ville, le temps file.
 func _sit(b: Crowd.Place) -> void:
 	_busy = true
 	hero.frozen = true
-	var seat := b.pos + b.basis * Vector3(0.42, 0, 0.55)
-	hero.goal = seat
+	hero.goal = b.pos + b.basis * Vector3(0.42, 0, 0.55)
 	var t := 0.0
 	while hero.goal != Vector3.INF and t < 2.0:
 		t += get_process_delta_time()
@@ -1026,49 +988,19 @@ func _sit(b: Crowd.Place) -> void:
 	hero.person.rotation.y = yaw
 	hero.person.speed = 0.0
 	hero.person.hold("sit")
-	hud.tip("Tu te reposes. Bouge pour te relever.", "chair", 4.0)
+	hud.tip("Bouge pour te relever.", "chair", 4.0)
 	_busy = false
-	hud.prompt = {}
-	while playing and controls.move.length() < 0.3 and not controls.took("act") and not controls.took("jump") and mode in [PLAY, PANEL]:
-		if mode == PLAY:
-			world.light.speed = 14.0
-			state.energy = minf(0.6, state.energy + get_process_delta_time() * 0.006) if state.energy < 0.6 else state.energy
+	while playing and controls.move.length() < 0.3 and not controls.took("act") and not controls.took("jump") and mode in [PLAY, PANEL] and hero.active and _hold == Vector3.INF:
+		world.light.speed = 14.0 if mode == PLAY else 1.0
 		_scan_t = 0.5
 		await get_tree().process_frame
 	world.light.speed = 1.0
 	hero.person.hold("")
 	hero.person.tweaks.plant = true
-	hero.set_physics_process(true)
 	hero.frozen = false
-	hero.teleport(b.pos + b.basis * Vector3(0.42, 0.05, 0.62), yaw)
-
-
-func _faint() -> void:
-	_busy = true
-	if ride:
-		var r := ride
-		ride = null
-		var d := r.driver
-		r.leave()
-		if d:
-			d.queue_free()
-		r.freeze = true
-	jobs.cancel("Tu t'es évanoui")
-	await fade_out("On t'a porté au poste de santé…", 0.8)
-	var fee := mini(state.money, 2000)
-	if not bot:
-		await get_tree().create_timer(1.2).timeout
-	await drop_at(rooms.door_out("sante"), Rooms.PLACES.sante[1])
-	state.health = 0.7
-	state.energy = maxf(state.energy, 0.45)
-	world.light.pass_time(3.0)
-	if fee > 0:
-		state.pay(fee)
-	hud.tip("Soins : %s. Fais attention à toi." % Ui.francs(fee), "local_hospital", 7.0)
-	hero.frozen = false
-	_busy = false
-	await fade_in()
-	save(true)
+	if playing and hero.active and _hold == Vector3.INF:
+		hero.set_physics_process(true)
+		hero.teleport(b.pos + b.basis * Vector3(0.42, 0.05, 0.62), yaw)
 
 
 ## Tombé dans l'eau (ou, par sécurité, hors du sol) : on revient au dernier endroit sûr, au volant si on conduisait.
@@ -1077,9 +1009,8 @@ func _soaked() -> void:
 	falls += 1
 	var r := ride
 	var x := _dry[0] if r and not _dry.is_empty() else Transform3D(Basis(Vector3.UP, hero.heading), _safe)
-	var sea := x.origin.y < 6.0
-	await fade_out("Plouf !" if sea else "", 0.25)
-	if r and ride == r and not _dry.is_empty():
+	await fade_out("Plouf !", 0.25)
+	if r and not _dry.is_empty():
 		await bring(x.origin, false)
 		r.linear_velocity = Vector3.ZERO
 		r.angular_velocity = Vector3.ZERO
@@ -1088,99 +1019,19 @@ func _soaked() -> void:
 		release()
 	else:
 		if r:
-			ride = null
-			if r.driver:
-				r.driver.queue_free()
-			r.leave()
+			_off_board()
 			park(rides.find_key(r), _safe + Vector3(3, 0.5, 0), 0.0)
 		await drop_at(_safe, hero.heading)
-	if sea:
-		state.energy = maxf(0.0, state.energy - 0.12)
-		hud.tip("Nager n'est pas encore possible. Tu as tout de même bu la tasse.", "water_drop", 5.0)
+	hud.tip("On ne nage pas encore, mais on peut survoler la mer : %s." % ("touche le bouton ⇈" if controls.touch else "touche " + controls.key("fly")), "water_drop", 5.0)
 	_busy = false
 	await fade_in()
-
-
-# ---------- guidage ----------
-func _guide(dt: float, p: Vector3) -> void:
-	var q := jobs.goal()
-	if q.is_empty():
-		q = story.goal()
-	hud.goal_icon = q.get("icon", "star")
-	var g: Vector3 = q.get("pos", Vector3.INF)
-	hud.goal = g + Vector3(0, q.get("up", 2.3), 0) if g != Vector3.INF else Vector3.INF
-	if room != "" and g != Vector3.INF and not q.get("inside", false):
-		hud.goal = rooms.exit_point() + Vector3(0, 1.6, 0)
-	hud.set_goal(q.get("title", ""), q.get("text", ""))
-	hud.gauge = jobs.gauge()
-	hud.blips = jobs.blips()
-	hud.blips.append_array(story.blips())
-	_ring.visible = false
-	if q.get("ring", 0.0) > 0.0 and g != Vector3.INF and room == "" and g.distance_to(p) < 130.0:
-		_ring.visible = true
-		_ring.global_position = g + Vector3(0, 0.85, 0)
-		_ring.scale = Vector3(q.ring, 1.0, q.ring)
-	var to := g
-	if waypoint != Vector3.INF:
-		if Vector2(waypoint.x - p.x, waypoint.z - p.z).length() < 9.0:
-			waypoint = Vector3.INF
-			hud.toast("Repère atteint", "flag", Ui.SKY)
-		else:
-			to = waypoint
-	if room != "" or to == Vector3.INF:
-		hud.path = PackedVector3Array()
-		hud.goal_dist = -1.0
-		_route_to = Vector3.INF
-		return
-	_route_t -= dt
-	var off := false
-	if hud.path.size() > 1:
-		var a := Route.along(hud.path, p)
-		off = a[1] > (16.0 if ride else 10.0)
-		hud.goal_dist = a[2]
-		if a[0] > 6:
-			hud.path = hud.path.slice(a[0])
-	if _route_to == Vector3.INF or to.distance_to(_route_to) > 6.0 or (off and _route_t <= 0.0) or _route_t < -25.0:
-		_route_t = 1.6
-		_route_to = to
-		var f := ride.global_basis.z if ride else Vector3.ZERO
-		hud.path = route.drive(p, to, f) if ride else route.walk(p, to)
-		hud.goal_dist = Route.length(hud.path)
-
-
-## Aucun mur ni bâtiment entre deux points, à hauteur d'épaule : un banc ou un étal ne compte pas.
-func _in_sight(a: Vector3, b: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a + Vector3.UP * 1.5, b + Vector3.UP * 1.5, 1)
-	q.hit_back_faces = true
-	return world.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-
-
-## Lieux affichés sur la carte.
-func landmarks() -> Array:
-	var L := [
-		{name = "Gare de Dakar", icon = "train", color = Ui.BLUE, pos = Vector3(-154, 5, -676)},
-		{name = "Place de l'Indépendance", icon = "local_florist", color = Ui.GREEN, pos = Vector3(-28, 19, -14)},
-		{name = "Hôtel de Ville", icon = "apartment", color = Ui.BLUE, pos = Vector3(2, 9, -310)},
-		{name = "Chambre de Commerce", icon = "apartment", color = Ui.BLUE, pos = Vector3(-96, 18, -110)},
-		{name = "Marché Kermel", icon = "storefront", color = Ui.RED, pos = Vector3(308.6, 13, -119.8)},
-		{name = "Marché Sandaga", icon = "storefront", color = Ui.RED, pos = Vector3(-641, 25, -84)},
-		{name = "Cathédrale", icon = "church", color = Ui.BLUE, pos = Vector3(-632, 29, 436)},
-		{name = "Monument Demba et Dupont", icon = "museum", color = Ui.BLUE, pos = Vector3(-120.5, 4, -613), small = true},
-		{name = "Gare maritime", icon = "sailing", color = Ui.BLUE, pos = Vector3(115, 4, -513), small = true},
-	]
-	for d: Dictionary in rooms.doors:
-		L.append({name = d.name, icon = d.icon, color = Ui.YELLOW, pos = d.pos, small = true})
-	for k: String in rides:
-		if story.may_drive(k) and rides[k] != ride:
-			L.append({name = {taxi = "Ton taxi", moto = "Moto", compacte = "Voiture louée"}[k], icon = "local_taxi" if k == "taxi" else ("two_wheeler" if k == "moto" else "directions_car"), color = Ui.YELLOW, pos = rides[k].global_position, small = true})
-	return L
 
 
 # ---------- qualité automatique ----------
 func _quality(dt: float) -> void:
 	if Prefs.quality >= 0 or bot:
 		return
-	if mode == FADE or _busy or _late:               # un chargement n'est pas une panne : on ne juge que quatre secondes après
+	if _busy or _late:                               # un chargement n'est pas une panne : on ne juge que quatre secondes après
 		_fps.clear()
 		_fps_t = -4.0
 		return

@@ -114,6 +114,8 @@ class B:
         s.landmark = LANDMARKS.get(b["name"])
         if np.hypot(c.x - KERMEL[0], c.y - KERMEL[1]) < 14 and s.poly.area > 700:
             s.landmark = "kermel"
+        if np.hypot(c.x + 103, c.y + 568) < 14 and s.poly.area > 1200:
+            s.landmark = "palais"
         s.hg, s.hf = st["hg"], st["hf"]
         s.para = st["para"] * float(r.uniform(.75, 1.25))
         per = shapely.segmentize(s.poly.exterior, 4.0)

@@ -4,6 +4,8 @@ render_mode cull_back, diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform vec4 shore_rect;
+uniform sampler2D wide : filter_linear, repeat_disable;      // rivage de toute la région
+uniform vec4 wide_rect;
 uniform float g_time;
 varying vec3 v_w;
 
@@ -21,8 +23,10 @@ void fragment() {
 	float fade = 1.0 / (1.0 + dist * 0.004);
 	vec2 n = (n1 * 0.55 + n2 * 0.35 * fade + n3 * 0.5) * 0.34 * mix(0.45, 1.0, fade);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(n.x, 1.0, n.y)), 0.0)).xyz);
-	vec4 s = texture(shore, (p - shore_rect.xy) / shore_rect.zw);
-	float d = s.r * s.r * 160.0;                 // distance au rivage (m)
+	vec2 su = (p - shore_rect.xy) / shore_rect.zw;
+	vec2 wu = (p - wide_rect.xy) / wide_rect.zw;
+	float s = su.x > 0.02 && su.y > 0.02 && su.x < 0.98 && su.y < 0.98 ? texture(shore, su).r : (wu.x > 0.0 && wu.y > 0.0 && wu.x < 1.0 && wu.y < 1.0 ? texture(wide, wu).r : 1.0);
+	float d = s * s * 160.0;                 // distance au rivage (m)
 	vec3 deep = vec3(0.006, 0.055, 0.085);
 	vec3 shallow = vec3(0.045, 0.23, 0.22);
 	vec3 col = mix(shallow, deep, smoothstep(0.0, 60.0, d + n1.x * 8.0));

@@ -5,6 +5,7 @@ extends CharacterBody3D
 const TURN := 11.0
 const GRAVITY := 13.5
 const JUMP := 4.7
+const FLY: Array[float] = [10.0, 40.0, 140.0, 450.0]      # m/s
 var person: Person
 var controls: Controls
 var rig: Rig
@@ -12,12 +13,15 @@ var crowd: Crowd
 var outfit := "jean"
 var heading := 0.0
 var speed := 0.0
-var energy := 1.0                    # facteur transmis par l'état du joueur : 0 = épuisé
-var stamina := 1.0                   # souffle pour le sprint
+var flying := false                  # mode Dieu : on vole, on traverse les murs à grande vitesse, on ne se blesse jamais
+var gear := 1                        # vitesse de vol choisie
+var vel := Vector3.ZERO
+var ground := Callable()             # hauteur du terrain sous un point
+var edge := Callable()               # ramène un point dans la carte
+var _tilt := 0.0
+var _bank := 0.0
 var frozen := false                  # dialogue, animation, véhicule
-var creep := false                   # petits pas : l'œil est dans le viseur
 var goal := Vector3.INF              # déplacement imposé (scènes)
-var carry := ""
 var walked := 0.0
 var fall := 0.0
 var air := 0.0
@@ -60,9 +64,13 @@ func teleport(p: Vector3, yaw := 0.0) -> void:
 	global_position = p + Vector3(0, 0.03, 0)
 	velocity = Vector3.ZERO
 	heading = yaw
-	person.rotation.y = yaw
+	_tilt = 0.0
+	_pose()
 	speed = 0.0
+	vel = Vector3.ZERO
 	_yv = 0.0
+	air = 0.0
+	fall = 0.0
 	person.tweaks.release()
 	reset_physics_interpolation()
 
@@ -78,7 +86,74 @@ func set_active(on: bool) -> void:
 	set_physics_process(on)
 
 
+func fly(on: bool) -> void:
+	if on == flying:
+		return
+	flying = on
+	collision_mask = 1 | 4 | 8
+	floor_snap_length = 0.0 if on else 0.35
+	person.tweaks.plant = not on
+	person.tweaks.release()
+	if on:
+		vel = facing() * speed + Vector3(0, 5.0, 0)
+	else:
+		speed = minf(Vector2(vel.x, vel.z).length(), 3.0)
+		_yv = clampf(vel.y, -20.0, 2.0)
+		air = 0.2
+		fall = 0.0
+
+
+## Vol libre : on avance là où l'on regarde, le corps s'allonge avec la vitesse.
+func _fly(dt: float) -> void:
+	var want := Vector3.ZERO
+	if not frozen and controls and rig:
+		var m := controls.move
+		var p := rig.pitch + 0.15                     # la caméra regarde un peu vers le bas : cela reste un vol à plat
+		p = signf(p) * maxf(absf(p) - 0.10, 0.0)
+		want = Basis(Vector3.UP, rig.yaw) * Basis(Vector3.RIGHT, p) * Vector3(m.x, 0, -m.y)
+		want.y += controls.lift
+		want = want.limit_length(1.0) * FLY[gear] * (2.0 if controls.sprint else 1.0)
+	vel = vel.lerp(want, 1.0 - exp(-dt * (3.2 if want.length() > vel.length() else 4.5)))
+	var v := vel.length()
+	collision_mask = (1 | 4 | 8) if v < 30.0 else 0
+	velocity = vel
+	move_and_slide()
+	if v < 30.0:
+		vel = velocity
+	var p2 := global_position
+	if edge.is_valid():
+		p2 = edge.call(p2)
+	p2.y = clampf(p2.y, (ground.call(p2) if ground.is_valid() else 0.0) + 0.05, 9000.0)
+	global_position = p2
+	var flat := Vector2(vel.x, vel.z)
+	var turn := 0.0
+	if flat.length() > 0.8:
+		turn = wrapf(atan2(vel.x, vel.z) - heading, -PI, PI)
+		heading += turn * (1.0 - exp(-dt * 6.0))
+	speed = v
+	air = 1.0
+	_tilt = lerpf(_tilt, clampf(flat.length() / 26.0, 0.0, 1.0) * (1.38 - atan2(vel.y, maxf(flat.length(), 1.0)) * 0.8), 1.0 - exp(-dt * 4.0))
+	_bank = lerpf(_bank, clampf(turn * 1.2, -0.6, 0.6), 1.0 - exp(-dt * 3.0))
+	person.speed = 0.0
+	person.turning = 0.0
+	person.airborne = move_toward(person.airborne, 1.0, dt * 4.0)
+	_pose()
+	if is_on_floor() and controls and controls.lift < 0.0 and v < 8.0:      # on se pose en descendant
+		fly(false)
+
+
+func _pose() -> void:
+	var b := Basis(Vector3.UP, heading) * Basis(Vector3.RIGHT, _tilt) * Basis(Vector3.BACK, _bank * _tilt)
+	person.basis = b
+	person.position = Vector3(0, 0.95, 0) - b * Vector3(0, 0.95, 0)
+
+
 func _physics_process(dt: float) -> void:
+	if flying:
+		_fly(dt)
+		return
+	if _tilt > 0.001:
+		_tilt = move_toward(_tilt, 0.0, dt * 4.0)
 	var want := Vector3.ZERO
 	var pace := 0.0
 	if goal != Vector3.INF:
@@ -97,10 +172,8 @@ func _physics_process(dt: float) -> void:
 			var r := Vector3(cos(rig.yaw), 0, -sin(rig.yaw))
 			want = (r * m.x + f * m.y).normalized()
 			pace = lerpf(0.6, Person.GAIT_SPEED[0], k / 0.55) if k < 0.55 else lerpf(Person.GAIT_SPEED[0], Person.GAIT_SPEED[1], (k - 0.55) / 0.45)
-			if controls.sprint and k > 0.6 and stamina > 0.02 and energy > 0.0 and not creep:
+			if controls.sprint and k > 0.6:
 				pace = Person.GAIT_SPEED[2]
-			elif energy <= 0.0 or creep:
-				pace = minf(pace, Person.GAIT_SPEED[0])
 	var on := is_on_floor()
 	var turn := 0.0
 	if want != Vector3.ZERO:
@@ -112,15 +185,11 @@ func _physics_process(dt: float) -> void:
 		if absf(diff) > 1.4 and on:                 # demi-tour : on freine, puis on repart
 			pace *= 0.18 if speed > 0.5 else 0.0
 	speed = move_toward(speed, pace, dt * ((9.0 if pace > speed else 13.0) if on else 2.0))
-	if pace > 5.0 and speed > 4.5:
-		stamina = maxf(0.0, stamina - dt * 0.085)
-	else:
-		stamina = minf(1.0, stamina + dt * (0.14 if speed < 2.0 else 0.06))
 	_coyote = 0.12 if on else _coyote - dt
 	_jump_buffer -= dt
-	if controls and not frozen and not creep and controls.took("jump"):
+	if controls and not frozen and controls.took("jump"):
 		_jump_buffer = 0.14
-	if _jump_buffer > 0.0 and _coyote > 0.0 and energy > 0.0:
+	if _jump_buffer > 0.0 and _coyote > 0.0:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_yv = JUMP
@@ -135,7 +204,7 @@ func _physics_process(dt: float) -> void:
 		fall = 0.0
 		_yv = -0.5
 	else:
-		_yv -= GRAVITY * dt
+		_yv = maxf(_yv - GRAVITY * dt, -58.0)
 		air += dt
 		fall = maxf(fall, -_yv)
 	var f := facing()
@@ -157,9 +226,9 @@ func _physics_process(dt: float) -> void:
 	person.speed = minf(speed, real + 0.25) if on or air < 0.12 else speed
 	person.turning = turn
 	person.airborne = move_toward(person.airborne, 1.0 if air > 0.1 else 0.0, dt * 7.0)
-	person.rotation.y = heading
-	if global_position.y < -8.0:                      # sécurité : jamais sous la ville
-		teleport(before + Vector3(0, 12, 0), heading)
+	_pose()
+	if edge.is_valid():
+		global_position = edge.call(global_position)
 
 
 ## Petite marche ou bordure : on monte dessus si le dessus est libre.

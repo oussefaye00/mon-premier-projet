@@ -24,7 +24,6 @@ var ahead := Vector3.ZERO
 var near_r := 72.0
 var mid_r := 360.0
 var slots := {}
-var far_node: Node3D
 var mat := {}
 var parked_dirty := true
 var _pending := ""            # chargement en cours (un seul à la fois)
@@ -47,7 +46,7 @@ func _ready() -> void:
 		if _net:
 			there = func(f: String) -> bool: return FileAccess.file_exists(f)
 	_materials()
-	_far()
+	_sea()
 
 
 static func tile_of(p: Vector3) -> Vector2i:
@@ -102,12 +101,10 @@ func _materials() -> void:
 	var sh: Texture2D = load("res://assets/tex/shore.png")
 	var rect := Vector4(-2656, -2656, 5184, 5184)
 	mat.facade = _shader("facade", {tex_a = fa, tex_b = fb, zone_light = zl, accents = acc})
-	mat.facade_far = _shader("facade_far", {tex_a = fa, accents = acc, tile_mask = _mask_tex, zone_light = zl})
 	mat.ground = _shader("ground", {tex_a = ga, tex_b = gb, zone_light = zl})
-	mat.ground_far = _shader("ground_far", {tex = load("res://assets/tex/outer_ground.jpg"), tile_mask = _mask_tex, zone_light = zl, shore = sh, shore_rect = rect})
 	mat.details = _shader("details", {atlas = load("res://assets/tex/props_atlas.png"), zone_light = zl})
 	mat.cut = _shader("cutout", {atlas = load("res://assets/tex/cut.png"), zone_light = zl})
-	mat.sea = _shader("sea", {noise = load("res://assets/tex/noise.png"), shore = sh, shore_rect = rect, zone_light = zl})
+	mat.sea = _shader("sea", {noise = load("res://assets/tex/noise.png"), shore = sh, shore_rect = rect, wide = load("res://assets/region/rivage.png"), wide_rect = Vector4(-15104, -25856, 50432, 36096), zone_light = zl})
 
 
 func _mi(mesh: Mesh, m: Material, parent: Node, shadow := true) -> MeshInstance3D:
@@ -122,20 +119,11 @@ func _mi(mesh: Mesh, m: Material, parent: Node, shadow := true) -> MeshInstance3
 	return i
 
 
-func _far() -> void:
-	far_node = Node3D.new()
-	add_child(far_node)
-	var f: FarData = load("res://assets/tiles/far.res")
-	for k in f.names.size():
-		var b := f.names[k].begins_with("b")
-		var i := _mi(f.meshes[k], mat.facade_far if b else mat.ground_far, far_node, false)
-		i.position = f.origins[k]
-		if b:
-			i.extra_cull_margin = 4.0
+func _sea() -> void:
 	# mer : anneaux de plus en plus larges
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings: Array[float] = [0.0, 20, 45, 80, 130, 200, 300, 450, 700, 1200, 2400, 6000]
+	var rings: Array[float] = [0.0, 20, 45, 80, 130, 200, 300, 450, 700, 1200, 2400, 6000, 15000, 42000]
 	var seg := 40
 	for r in rings.size():
 		for s in seg + 1:
@@ -146,7 +134,7 @@ func _far() -> void:
 		for s in seg:
 			var a := r * (seg + 1) + s
 			var b := a + seg + 1
-			for q: int in [a, a + 1, b, a + 1, b + 1, b]:
+			for q: int in [a, b, a + 1, a + 1, b, b + 1]:
 				st.add_index(q)
 	sea = _mi(st.commit(), mat.sea, self, false)
 
@@ -315,4 +303,4 @@ func settle(p: Vector3, budget_ms := 25) -> float:
 			if d < near_r:
 				need += 1
 				ok += 1 if s and s.state == 2 else 0
-	return float(ok) / maxi(need, 1)
+	return float(ok) / need if need > 0 else 1.0

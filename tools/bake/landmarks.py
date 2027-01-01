@@ -281,5 +281,23 @@ def monument(M, D, L, C):
         m = Mesh(); m.box(c, sz, (0, 0, 0), faces="xXzZY", rot=rot); v, _, _, _, _, i = m.arrays(); w = v + p; C += list(w[i].reshape(-1, 3, 3))
 
 
-BUILD = dict(gare=gare, mairie=mairie, chambre=chambre, kermel=kermel, cathedrale=cathedrale, sandaga=sandaga)
+def palais(s, M, D, L, C):
+    """Palais de la République : corps blanc à colonnade sur perron, ailes en retrait, drapeau. Interprétation."""
+    o, rot, w, d = rect_front(s, (-114, -440)); k = K(); W = (250, 248, 242); G = (226, 220, 206); w, d = max(w, 30), min(d, 34); h = 14.5; f = 22.0
+    k.solid((0, .1, -d / 2), (w + 2, 2.6, d + 2), STONE)                                     # soubassement
+    for a, b in (((w / 2, -3.0), (w / 2, -d)), ((w / 2, -d), (-w / 2, -d)), ((-w / 2, -d), (-w / 2, -3.0))): k.wall(a, b, 1.3, h, "shut_closed", (max(3, int(np.hypot(b[0] - a[0], b[1] - a[1]) // 4)), 3), W)
+    for g in (-1, 1):                                                                       # ailes : arcades au rez, persiennes à l'étage
+        x0, x1 = sorted((g * f / 2, g * w / 2)); u = x1 - x0; n = max(2, int(u // 4)); st = u / n
+        k.wall((x0, -4.6), (x1, -4.6), 1.3, 6.6, "g_col_door", (n, 1), W); k.wall((x0, -3.0), (x1, -3.0), 6.6, h, "shut_closed", (n, 2), W); k.solid(((x0 + x1) / 2, 6.5, -3.8), (u, .4, 1.8), W, "ZyY"); p = cut(sbox(x0, 1.3, x1, 6.6), [arch(x0 + (i + .5) * st, 2.7, 4.3, 1.3) for i in range(n)]); k.plate(p, -3.0, .5, W)
+    k.wall((-f / 2, -5.2), (f / 2, -5.2), 1.3, h, "col_open", (6, 2), W); k.solid((0, h + .9, -2.4), (f + 2.2, 2.4, 7.2), W, "xXzZYy"); k.solid((0, h + 2.3, -2.4), (f + 3.2, .5, 8.2), G, "xXzZYy")      # portique central
+    for g in (-1, 1): k.solid((g * f / 2, 8, -3), (.8, 13.5, 5), W)
+    for i in range(8): k.column((i - 3.5) * f / 7.6, .2, 1.3, h - .2, .58, W, 12)
+    k.solid((0, h + .35, -d / 2 - 1.5), (w + 1.2, .9, d - 2), W); k.solid((0, h + 2.4, -d / 2 - 4), (w * .5, 3.4, d * .45), W); k.solid((0, 7.6, -3.4), (f, .4, 3.4), W, "ZyY")
+    for i in range(int(w // 2.4)): k.solid((-w / 2 + (i + .5) * w / int(w // 2.4), h + 1.3, -3.2), (1.5, .8, .35), W)
+    for i in range(8): k.solid((0, 1.2 - i * .17 - .1, 2.2 + i * .42), (f + i * .5, .2, .9), G, "xXZY")
+    k.tube((0, h + 4, -6), (0, h + 13, -6), .09, .05, (210, 212, 214), sides=6)
+    p = place(s, k, o, rot, M, L, C, solids=[((0, 7, -d / 2 - 2.6), (w, 15, d - 5)), ((0, .1, -d / 2), (w + 2, 2.6, d + 2)), ((0, .0, 3.2), (f + 2, 1.3, 2.4))]); flag(D, (0, h + 12.6, -6), 2.0, rot, p)
+
+
+BUILD = dict(palais=palais, gare=gare, mairie=mairie, chambre=chambre, kermel=kermel, cathedrale=cathedrale, sandaga=sandaga)
 EXTRA = {Bd.tile_of(*MONUMENT): [monument]}

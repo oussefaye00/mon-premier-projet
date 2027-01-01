@@ -5,11 +5,14 @@ extends Node3D
 const ORIGIN := Vector2(14.6694, -17.4318)
 var _slot: PhysicsShapeQueryParameters3D
 var city: City
+var region: Region
 var light: Daylight
 var roads: Roads
 var fleet: Fleet
 var traffic: Traffic
 var crowd: Crowd
+var marks: Landmarks
+var lines: Lines                     # TER et BRT
 var cam: Camera3D
 var focus := Vector3.ZERO
 var level := 1
@@ -33,6 +36,9 @@ func _ready() -> void:
 	add_child(light)
 	city = City.new()
 	add_child(city)
+	region = Region.new()
+	region.city = city
+	add_child(region)
 	fleet = Fleet.new()
 	add_child(fleet)
 	traffic = Traffic.new()
@@ -45,6 +51,12 @@ func _ready() -> void:
 	crowd.traffic = traffic
 	crowd.ground = ground_y
 	add_child(crowd)
+	lines = Lines.new()
+	lines.world = self
+	add_child(lines)
+	marks = Landmarks.new()
+	marks.world = self
+	add_child(marks)
 	set_level(level)
 	get_tree().root.size_changed.connect(_resolution)
 
@@ -55,6 +67,10 @@ func set_level(l: int) -> void:
 	city.near_r = _q.near
 	city.mid_r = _q.mid
 	city.fine_shadows = level >= 2
+	region.near_r = _q.sec
+	region.box_r = _q.box
+	region.big_r = _q.big
+	region.tree_r = _q.tree
 	light.set_quality(_q)
 	traffic.target = _q.cars
 	crowd.target = _q.peds
@@ -72,6 +88,39 @@ func set_level(l: int) -> void:
 	if cam:
 		cam.far = _q.far
 	quality_changed.emit(level)
+
+
+## Distance libre devant un train ou un bus : joueur, véhicule du joueur, autres voitures, passants.
+func lane_block(w: Lines.Way, s: float, half: float, reach: float, _who: Variant) -> float:
+	var best := 1e9
+	var a := w.at(s)
+	var f := (w.at(s + 4.0) - a).normalized()
+	var r := Vector3(-f.z, 0, f.x)
+	var see := func(p: Vector3, rad: float) -> void:
+		var q := p - a
+		var z := q.dot(f) - rad
+		if z > -1.5 and z < minf(reach, best) and absf(q.y) < 3.0:
+			var c := w.at(s + maxf(z + rad, 0.0))
+			if absf((p - c).dot(r)) < half + rad:
+				best = z
+	for o: Array in traffic.obstacles:
+		see.call(o[0], o[1])
+	for c in traffic.cars:
+		if c.xf.origin.distance_squared_to(a) < 1600.0:
+			see.call(c.xf.origin, 1.1)
+	for d in crowd.peds:
+		if d.pos.distance_squared_to(a) < 900.0:
+			see.call(d.pos, 0.3)
+	return best
+
+
+func far() -> float:
+	return _q.far
+
+
+func ahead(v: Vector3) -> void:
+	city.ahead = v
+	region.ahead = v
 
 
 func _resolution() -> void:
@@ -158,7 +207,7 @@ func stand(p: Vector3) -> Vector3:
 
 
 func high_ground(p: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x + 0.0037, 120, p.z + 0.0023), Vector3(p.x + 0.0037, -20, p.z + 0.0023), 1)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x + 0.0037, 400, p.z + 0.0023), Vector3(p.x + 0.0037, -20, p.z + 0.0023), 1)
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	return h.position if h else p
 
@@ -167,6 +216,7 @@ func high_ground(p: Vector3) -> Vector3:
 func arrive(p: Vector3, fill := true) -> void:
 	focus = p
 	city.focus = p
+	region.focus = p
 	traffic.focus = p
 	crowd.focus = p
 	var eye := cam.global_transform if cam else Transform3D(Basis.IDENTITY, p)
@@ -187,6 +237,7 @@ func _process(dt: float) -> void:
 		return
 	dt = minf(dt, 0.1)
 	city.focus = focus
+	region.focus = focus
 	traffic.focus = focus
 	crowd.focus = focus
 	traffic.eye = cam.global_transform

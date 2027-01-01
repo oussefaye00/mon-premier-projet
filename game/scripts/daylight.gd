@@ -8,6 +8,7 @@ var hour := 7.6
 var day := 1
 var speed := 1.0
 var paused := false
+var flow := true                 # le joueur peut arrêter l'horloge
 var haze := 0.35
 var cloud := 0.30
 var rain := 0.0                 # intensité actuelle
@@ -29,6 +30,8 @@ var sky_mat: ShaderMaterial
 var world_env: WorldEnvironment
 var _since := 9.0
 var drift := 0.0
+var fog := 0.0001
+var thin := 1.0                  # en altitude, l'air est plus clair
 var rng := RandomNumberGenerator.new()
 var _weather_t := 0.0
 signal new_day(n: int)
@@ -51,7 +54,7 @@ func _ready() -> void:
 	var s := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
-	sky_mat.set_shader_parameter("noise", load("res://assets/tex/noise.png"))
+	sky_mat.set_shader_parameter("clouds", load("res://assets/tex/nuages.png"))
 	s.sky_material = sky_mat
 	s.radiance_size = Sky.RADIANCE_SIZE_128
 	s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
@@ -106,7 +109,8 @@ func pass_time(h: float) -> void:
 
 func _process(dt: float) -> void:
 	if not paused:
-		pass_time(dt * 24.0 / DAY_SECONDS * speed)
+		if flow:
+			pass_time(dt * 24.0 / DAY_SECONDS * speed)
 		_weather_t -= dt * speed
 		if _weather_t <= 0.0:
 			change_weather()
@@ -177,10 +181,11 @@ func apply(_force := false) -> void:
 		env.ambient_light_color = Color(1.0, 0.95, 0.87).lerp(Color(1.0, 0.80, 0.58), night)
 		env.ambient_light_energy = lerpf(0.62, 0.40, night)
 	env.background_energy_multiplier = 1.0
-	var fog := Color(0.62, 0.70, 0.78).lerp(Color(0.78, 0.70, 0.58), haze)
-	fog = fog.lerp(Color(0.62, 0.40, 0.28), dusk * 0.7).lerp(Color(0.33, 0.35, 0.37), storm * 0.8).lerp(Color(0.185, 0.185, 0.225), night)
-	env.fog_light_color = fog
-	env.fog_density = lerpf(0.00010, 0.0011, haze * haze) + storm * 0.0018
+	var tone := Color(0.62, 0.70, 0.78).lerp(Color(0.78, 0.70, 0.58), haze)
+	tone = tone.lerp(Color(0.62, 0.40, 0.28), dusk * 0.7).lerp(Color(0.33, 0.35, 0.37), storm * 0.8).lerp(Color(0.185, 0.185, 0.225), night)
+	env.fog_light_color = tone
+	fog = lerpf(0.000035, 0.00075, haze * haze) + storm * 0.0018
+	env.fog_density = fog * thin
 	env.fog_light_energy = 1.0
 	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.06, -0.06, d.y))      # les lampadaires s'allument au coucher du soleil
 	RenderingServer.global_shader_parameter_set("g_wet", smoothstep(0.05, 0.6, rain))

@@ -59,13 +59,13 @@ func _init() -> void:
 			continue
 		var h := open(src.path_join(f))
 		var ex: Dictionary = h.extra
-		if f == "far.dkl":
+		if ex.has("origins"):                         # far, objets, reperes : plusieurs maillages dans un même fichier
 			var far := FarData.new()
 			for nm: String in h.meshes:
 				far.names.append(nm)
 				far.origins.append(Vector3(ex.origins[nm][0], ex.origins[nm][1], ex.origins[nm][2]))
 				far.meshes.append(mesh(h.meshes, nm))
-			ResourceSaver.save(far, "res://assets/tiles/far.res", ResourceSaver.FLAG_COMPRESS)
+			ResourceSaver.save(far, "res://assets/tiles/far.res" if f == "far.dkl" else "res://assets/region/%s.res" % f.get_basename(), ResourceSaver.FLAG_COMPRESS)
 			continue
 		var id := "%d_%d" % [int(ex.i), int(ex.j)]
 		var mid := TileMid.new()

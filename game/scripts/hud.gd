@@ -1,6 +1,6 @@
 class_name Hud
 extends CanvasLayer
-## Ce que voit le joueur en jeu : mini-carte, énergie, santé, argent, heure, objectif, bulles, action possible.
+## Ce que voit le joueur en jeu : mini-carte, quartier, rue, heure, bulles, action possible.
 
 const R := 92.0                      # rayon de la mini-carte
 var g: Game
@@ -15,20 +15,15 @@ var hint := {}
 var prompt := {}                     # {label, icon, key}
 var second := {}                     # deuxième action possible (véhicule)
 var goal := Vector3.INF
-var goal_icon := "star"
-var goal_text := ""
-var goal_title := ""
-var _goal_rect := Rect2()
-var _mark_rect := Rect2()
-var goal_dist := -1.0
-var gauge := {}                      # {label, icon, value, color}
-var path := PackedVector3Array()
-var blips: Array = []                # [position, icône, couleur]
+var goal_icon := "flag"
 var street := ""
+var area := ""
+var hidden := false                  # interface masquée, pour admirer ou filmer
+var _paper: SubViewport              # plan des rues alentour, redessiné quand on s'éloigne
+var _ink: Control
+var _mid := Vector2.INF
+const PAPER := 1000.0                # mètres couverts par ce plan
 var _slow := 0.0
-var _goal_t := 9.0
-var _shown_money := 0.0
-var _flash := {}
 var safe := Rect2(0, 0, 1280, 720)
 
 
@@ -48,7 +43,18 @@ func _ready() -> void:
 	map_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/minimap.gdshader")
-	m.set_shader_parameter("map", load("res://assets/tex/minimap.png"))
+	_paper = SubViewport.new()
+	_paper.size = Vector2i(1000, 1000)
+	_paper.disable_3d = true
+	_paper.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_paper.transparent_bg = true
+	add_child(_paper)
+	_ink = Control.new()
+	_ink.size = Vector2(1000, 1000)
+	_ink.draw.connect(_draw_paper)
+	_paper.add_child(_ink)
+	m.set_shader_parameter("near_map", _paper.get_texture())
+	m.set_shader_parameter("map", load("res://assets/region/carte.webp"))
 	map_rect.material = m
 	root.add_child(map_rect)
 	over = _layer(_draw_over)
@@ -89,17 +95,6 @@ func tip(text: String, ico := "touch_app", time := 7.0) -> void:
 	hint = {text = text, icon = ico, t = time, age = 0.0}
 
 
-func set_goal(title: String, text: String) -> void:
-	if goal_text != text or goal_title != title:
-		goal_title = title
-		goal_text = text
-		_goal_t = 0.0
-
-
-func flash(what: String) -> void:
-	_flash[what] = 1.0
-
-
 # ---------- image ----------
 func tick(dt: float) -> void:
 	safe = Ui.safe(root)
@@ -107,17 +102,22 @@ func tick(dt: float) -> void:
 	map_rect.position = o
 	var me := g.at()
 	var m: ShaderMaterial = map_rect.material
+	var sp := span()
+	if sp < 300.0 and (_mid == Vector2.INF or _mid.distance_to(Vector2(me.x, me.z)) > PAPER * 0.5 - sp - 20.0):
+		_mid = Vector2(me.x, me.z)
+		_ink.queue_redraw()
+		_paper.render_target_update_mode = SubViewport.UPDATE_ONCE
 	m.set_shader_parameter("center", MapView.uv(me))
 	m.set_shader_parameter("rot", -g.rig.yaw)
-	m.set_shader_parameter("span", span() / 1536.0)
+	m.set_shader_parameter("span", Vector2(sp / MapView.W, sp / MapView.H))
+	m.set_shader_parameter("near_rect", Vector4((me.x - _mid.x) / PAPER + 0.5, (me.z - _mid.y) / PAPER + 0.5, sp / PAPER, 1.0 if sp < 300.0 else 0.0))
 	m.set_shader_parameter("dim", g.world.light.night * 0.8)
-	_goal_t += dt
 	for i in range(toasts.size() - 1, -1, -1):
 		toasts[i][3] -= dt
 		toasts[i][4] += dt
 		if toasts[i][3] <= 0.0:
 			toasts.remove_at(i)
-	if not banner.is_empty() and g.mode != Game.TALK:
+	if not banner.is_empty():
 		banner.t += dt
 		if banner.t > banner.time:
 			banner = {}
@@ -126,24 +126,31 @@ func tick(dt: float) -> void:
 		hint.age += dt
 		if hint.t <= 0.0:
 			hint = {}
-	for k: String in _flash.keys():
-		_flash[k] -= dt * 1.4
-		if _flash[k] <= 0.0:
-			_flash.erase(k)
-	_shown_money = lerpf(_shown_money, g.state.money, 1.0 - exp(-dt * 7.0))
-	if absf(_shown_money - g.state.money) < 2.0:
-		_shown_money = g.state.money
 	_slow -= dt
 	if _slow <= 0.0:
-		_slow = 0.12
-		street = g.world.roads.street(me)
+		_slow = 0.3
+		var s := {} if me.y > g.world.region.h(me.x, me.z) + 120.0 else g.world.region.nearest_street(me, 60.0, true)
+		street = s.get("name", "")
+		area = g.where(me)
 		top.queue_redraw()
 	over.queue_redraw()
 	live.queue_redraw()
 
 
 func span() -> float:
-	return 150.0 if g.ride else 100.0
+	if g.hero.flying and g.ride == null and g.coach == null:
+		return 100.0 + maxf(g.at().y - 20.0, 0.0) * 2.0 + g.hero.vel.length() * 3.0
+	return 180.0 if g.ride or g.coach else 110.0
+
+
+func _draw_paper() -> void:
+	var r := g.world.region
+	var xf := Transform2D(0.0, Vector2(500, 500) - _mid)
+	var a := r.sec_of(Vector3(_mid.x - 500.0, 0, _mid.y + 500.0))
+	var b := r.sec_of(Vector3(_mid.x + 500.0, 0, _mid.y - 500.0))
+	for i in range(a.x, b.x + 1):
+		for j in range(a.y, b.y + 1):
+			r.paint(_ink, Vector2i(i, j), xf)
 
 
 ## Position sur la mini-carte (pixels depuis son centre) d'un point du monde.
@@ -156,26 +163,11 @@ func _mini(p: Vector3) -> Vector2:
 func _draw_over() -> void:
 	var c := map_rect.position + Vector2(R, R)
 	var lim := R * 0.88
-	if path.size() > 1:
-		var last := Vector2.INF
-		for p in path:
-			var q := _mini(p)
-			if last != Vector2.INF:
-				var a := last.limit_length(lim)
-				var b := q.limit_length(lim)
-				if (last.length() < lim or q.length() < lim) and a.distance_to(b) > 0.4:
-					over.draw_line(c + a, c + b, Ui.DEEP, 7.0, true)
-			last = q
-		last = Vector2.INF
-		for p in path:
-			var q := _mini(p)
-			if last != Vector2.INF and (last.length() < lim or q.length() < lim):
-				over.draw_line(c + last.limit_length(lim), c + q.limit_length(lim), Ui.SKY, 4.0, true)
-			last = q
-	for b: Array in blips:
-		var q := _mini(b[0])
-		if q.length() < lim - 4.0:
-			_badge(over, c + q, b[1], b[2], 11.0)
+	for d: Dictionary in Places.all:
+		if absf(d.pos.x - g.at().x) + absf(d.pos.z - g.at().z) < span() * 2.0 and not d.f in ["quartier", "commune"]:
+			var q := _mini(d.pos)
+			if q.length() < lim - 4.0:
+				_badge(over, c + q, Places.KINDS[d.f][1], Places.KINDS[d.f][2], 11.0)
 	if goal != Vector3.INF:
 		var q := _mini(goal)
 		_badge(over, c + q.limit_length(lim), goal_icon, Ui.RED, 13.0)
@@ -234,38 +226,18 @@ static func _sb(color: Color, radius: int, edge: Color, border: int) -> StyleBox
 	return _boxes[k]
 
 
-func _bar(p: Vector2, w: float, v: float, color: Color, ico: String, hot: float) -> void:
-	var c := color.lerp(Color.WHITE, clampf(hot, 0.0, 1.0) * 0.7)
-	_icon(top, p + Vector2(0, 21), ico, 25, c)
-	var r := Rect2(p + Vector2(32, 5), Vector2(w, 15))
-	_pill(top, r.grow(3), Color(Ui.DEEP, 0.85), 9)
-	_pill(top, r, Color(1, 1, 1, 0.16), 7)
-	if v > 0.01:
-		_pill(top, Rect2(r.position, Vector2(maxf(w * v, 14.0), r.size.y)), c, 7)
-		top.draw_rect(Rect2(r.position + Vector2(6, 3), Vector2(maxf(w * v - 12.0, 1.0), 3)), Color(1, 1, 1, 0.28))
-
-
 func _draw_top() -> void:
-	var s := g.state
-	var o := safe.position + Vector2(16 + R * 2 + 14, 16)
-	_bar(o, 150, s.health, Ui.RED, "favorite", _flash.get("hurt", 0.0))
-	var low := s.energy < 0.15 and fmod(Time.get_ticks_msec() * 0.001, 0.7) < 0.35
-	_bar(o + Vector2(0, 28), 150, s.energy, Ui.RED if low else Ui.YELLOW, "bolt", _flash.get("body", 0.0))
-	if g.hero.stamina < 0.99 and g.ride == null:
-		var r := Rect2(o + Vector2(32, 55), Vector2(150 * g.hero.stamina, 5))
-		top.draw_rect(Rect2(r.position - Vector2(1, 1), Vector2(152, 7)), Color(Ui.DEEP, 0.7))
-		top.draw_rect(r, Ui.SKY)
-	var y := 86.0
-	_icon(top, o + Vector2(0, y), "payments", 26, Ui.GREEN.lightened(0.35))
-	_text(top, o + Vector2(34, y - 1), Ui.francs(int(round(_shown_money))), 28, Ui.CREAM.lerp(Ui.YELLOW, _flash.get("money", 0.0)), "label", 700)
+	var o := safe.position + Vector2(16 + R * 2 + 14, 14)
 	var l := g.world.light
 	var ico := "rainy" if l.rain > 0.25 else ("nightlight" if l.night > 0.5 else ("foggy" if l.haze > 0.75 else ("cloud" if l.cloud > 0.6 else "sunny")))
-	_icon(top, o + Vector2(0, y + 32), ico, 26, Ui.YELLOW if ico == "sunny" else Ui.SKY)
-	_text(top, o + Vector2(34, y + 31), l.clock() + "   Jour %d" % l.day, 22, Ui.CREAM, "label", 600)
-	if street != "":
-		# centré sous la carte ; un nom long part du bord de l'écran au lieu d'en sortir
-		var long := Ui.font("label", 600).get_string_size(street, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > (R + 10) * 2.0
-		_text(top, safe.position + Vector2(6.0 if long else 16.0 + R, 14 + R * 2 + 22), street, 18, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_LEFT if long else HORIZONTAL_ALIGNMENT_CENTER)
+	_text(top, o + Vector2(0, 30), area, 30, Ui.YELLOW, "title", 500, HORIZONTAL_ALIGNMENT_LEFT, 8)
+	_text(top, o + Vector2(0, 58), street, 22, Ui.CREAM, "label", 600)
+	_icon(top, o + Vector2(0, 92), ico, 26, Ui.YELLOW if ico == "sunny" else Ui.SKY)
+	_text(top, o + Vector2(34, 91), l.clock(), 22, Ui.CREAM, "label", 600)
+	if g.hero.flying and g.ride == null and g.coach == null:
+		_text(top, o + Vector2(0, 124), "%d km/h    altitude %d m" % [int(g.hero.vel.length() * 3.6), int(g.at().y)], 22, Ui.SKY, "label", 700)
+	elif g.coach:
+		_text(top, o + Vector2(0, 124), "%s    %d km/h    %s" % [g.coach.kind, int(g.coach.velocity().length() * 3.6), ("Arrêt : " if g.coach.open() else "Prochain arrêt : ") + g.coach.next_name()], 22, Ui.SKY, "label", 700)
 	if Prefs.show_fps:
 		_text(top, safe.position + Vector2(20, safe.size.y - 12), "%d images/s · %s" % [Engine.get_frames_per_second(), Quality.NAMES[g.world.level]], 18, Ui.SKY)
 
@@ -274,9 +246,7 @@ func _draw_live() -> void:
 	var cam := g.rig.cam
 	var vp := live.size
 	_bubbles(cam)
-	_mark_rect = Rect2()
 	_marker(cam, vp)
-	_objective(vp)
 	_prompts(vp)
 	_messages(vp)
 
@@ -296,7 +266,7 @@ func _bubbles(cam: Camera3D) -> void:
 	var f := Ui.font("text", 500)
 	var fs := int(19 * Ui.big)
 	# la plus proche se place d'abord ; les autres montent pour l'éviter, ou attendent qu'il y ait de la place
-	var taken: Array[Rect2] = [_goal_rect, _mark_rect, Rect2(safe.position, Vector2(16 + R * 2 + 206, R * 2 + 46))]
+	var taken: Array[Rect2] = [Rect2(safe.position, Vector2(16 + R * 2 + 206, R * 2 + 46))]
 	var out := []
 	for q: Array in list.slice(0, 8):
 		var b: Array = q[2]
@@ -340,6 +310,7 @@ func _bubbles(cam: Camera3D) -> void:
 
 
 func _marker(cam: Camera3D, vp: Vector2) -> void:
+	goal = g.waypoint + Vector3(0, 12, 0) if g.waypoint != Vector3.INF else Vector3.INF
 	if goal == Vector3.INF or g.mode != Game.PLAY:
 		return
 	var p := goal
@@ -361,7 +332,6 @@ func _marker(cam: Camera3D, vp: Vector2) -> void:
 			c = Vector2(420.0, c.y) if c.x > 210 else Vector2(c.x, 240.0)
 	var bob := sin(Time.get_ticks_msec() * 0.004) * 3.0 if on else 0.0
 	c.y += bob
-	_mark_rect = Rect2(c + Vector2(-34, -46), Vector2(68, 74))
 	live.draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 12), c + Vector2(9, 12), c + Vector2(0, 26)]), Ui.CREAM)
 	_badge(live, c, goal_icon, Ui.RED, 16)
 	_text(live, c + Vector2(0, -24), _far(d), 19, Ui.CREAM, "label", 700, HORIZONTAL_ALIGNMENT_CENTER)
@@ -369,33 +339,6 @@ func _marker(cam: Camera3D, vp: Vector2) -> void:
 
 static func _far(d: float) -> String:
 	return "%d m" % int(round(d / 5.0) * 5) if d < 950.0 else ("%.1f km" % (d / 1000.0)).replace(".", ",")
-
-
-func _objective(vp: Vector2) -> void:
-	_goal_rect = Rect2()
-	if goal_text == "" or g.mode == Game.TALK:
-		return
-	var f := Ui.font("text", 500)
-	var fs := int(22 * Ui.big)
-	var dist := "" if goal_dist < 0.0 else _far(goal_dist)
-	var room := vp.x - 2.0 * maxf(safe.position.x + 16 + R * 2 + 210, 420.0)
-	var w := minf(f.get_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, room)
-	var sz := f.get_multiline_string_size(goal_text, HORIZONTAL_ALIGNMENT_LEFT, w + 4, fs)
-	var pop := clampf(_goal_t * 3.0, 0.0, 1.0)
-	var glow := clampf(1.6 - _goal_t * 0.5, 0.0, 1.0)
-	var r := Rect2(vp.x * 0.5 - sz.x * 0.5 - 18, safe.position.y + 12 - 60 * (1.0 - ease(pop, 0.3)), sz.x + 36, sz.y + 40)
-	_goal_rect = r
-	_pill(live, r, Color(Ui.NIGHT, 0.80), 14, Color(Ui.YELLOW, glow), 3 if glow > 0.02 else 0)
-	var tw := _text(live, r.position + Vector2(18, 23), goal_title.to_upper(), 16, Ui.YELLOW, "label", 700, HORIZONTAL_ALIGNMENT_LEFT, 0)
-	if dist != "" and tw + 60 < sz.x + 10:
-		_text(live, Vector2(r.end.x - 18, r.position.y + 23), dist, 17, Ui.SKY, "label", 700, HORIZONTAL_ALIGNMENT_RIGHT, 0)
-	live.draw_multiline_string(f, r.position + Vector2(18, 28 + f.get_ascent(fs)), goal_text, HORIZONTAL_ALIGNMENT_LEFT, w + 4, fs, -1, Ui.CREAM)
-	if not gauge.is_empty():
-		var q := Rect2(vp.x * 0.5 - 120, r.end.y + 12, 240, 16)
-		_pill(live, q.grow(4), Color(Ui.DEEP, 0.85), 10)
-		_pill(live, Rect2(q.position, Vector2(maxf(q.size.x * gauge.value, 10.0), 16)), gauge.color, 7)
-		_icon(live, q.position + Vector2(-34, 20), gauge.icon, 26, gauge.color)
-		_text(live, Vector2(q.end.x + 12, q.position.y + 15), gauge.label, 18, Ui.CREAM, "label", 600)
 
 
 func _prompts(vp: Vector2) -> void:
@@ -437,8 +380,6 @@ func _messages(vp: Vector2) -> void:
 		var t: Array = toasts[i]
 		var a := minf(clampf(t[3] * 2.5, 0.0, 1.0), clampf(t[4] * 6.0, 0.0, 1.0))
 		var w := Ui.font("label", 600).get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		if safe.end.x - w - 82 < _goal_rect.end.x and y < _goal_rect.end.y + 8:      # trop long pour tenir à côté de l'objectif : dessous
-			y = _goal_rect.end.y + 8
 		var r := Rect2(safe.end.x - w - 74 + (1.0 - a) * 40, y, w + 58, 42)
 		_pill(live, r, Color(Ui.NIGHT, 0.86 * a), 21)
 		_icon(live, r.position + Vector2(12, 32), t[1], 24, Color(t[2], a), 0)
@@ -453,7 +394,7 @@ func _messages(vp: Vector2) -> void:
 		_pill(live, r, Color(Ui.BLUE, 0.92 * a), 16)
 		_icon(live, r.position + Vector2(14, 22 + sz.y * 0.5), hint.icon, 32, Color(Ui.YELLOW, a), 0)
 		live.draw_multiline_string(f, r.position + Vector2(58, 14 + f.get_ascent(fs)), hint.text, HORIZONTAL_ALIGNMENT_LEFT, 524, fs, -1, Color(Ui.CREAM, a))
-	if not banner.is_empty() and g.mode != Game.TALK:
+	if not banner.is_empty():
 		var a := minf(clampf((banner.time - banner.t) * 2.0, 0.0, 1.0), clampf(banner.t * 3.0, 0.0, 1.0))
 		var w := maxf(Ui.font("title").get_string_size(banner.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 56).x, Ui.font("label", 600).get_string_size(banner.sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x) + 120
 		var h := 128.0

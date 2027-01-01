@@ -3,7 +3,9 @@ shader_type canvas_item;
 uniform sampler2D map : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 center = vec2(0.5);
 uniform float rot = 0.0;
-uniform float span = 0.07;
+uniform vec2 span = vec2(0.07);
+uniform sampler2D near_map : source_color, filter_linear, repeat_disable;      // plan des rues alentour
+uniform vec4 near_rect;
 uniform float dim = 0.0;
 
 void fragment() {
@@ -12,8 +14,11 @@ void fragment() {
 	float c = cos(rot);
 	float s = sin(rot);
 	vec2 m = p / 0.90;
-	vec2 q = vec2(m.x * c - m.y * s, m.x * s + m.y * c) * span + center;
+	vec2 d = vec2(m.x * c - m.y * s, m.x * s + m.y * c);
+	vec2 q = d * span + center;
 	vec3 col = texture(map, q).rgb;
+	vec4 n = texture(near_map, d * near_rect.z + near_rect.xy);
+	col = mix(col, n.rgb, n.a * near_rect.w);
 	if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) { col = vec3(0.72, 0.70, 0.66); }
 	col = mix(col, col * vec3(0.42, 0.50, 0.78), dim);
 	float t = atan(p.y, p.x) / 6.2831853 * 30.0 + 30.0;

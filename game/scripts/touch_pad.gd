@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 func shown() -> bool:
-	return g.controls.touch and g.mode in [Game.PLAY, Game.PHOTO]
+	return g.controls.touch and g.mode == Game.PLAY and not g.hud.hidden
 
 
 func _knob(id: String, at: Vector2, r: float, ico: String, color := Ui.BLUE, label := "") -> Knob:
@@ -64,10 +64,9 @@ func _layout() -> void:
 		_knob(id, at, r, ico, color, label)
 		want.append(id)
 	put.call("pause", Vector2(e.x - 46, s.position.y + 46), 34.0, "pause", Color(Ui.NIGHT, 0.85))
-	if g.mode == Game.PHOTO:
-		put.call("shoot", e - Vector2(110, 130) * u, 62.0 * u, "photo_camera", Ui.RED)
-		put.call("cam", e - Vector2(250, 96) * u, 46.0 * u, "zoom_out" if g.rig.zoom else "zoom_in", Ui.BLUE)
-		put.call("quit", e - Vector2(110, 290) * u, 44.0 * u, "close", Ui.BLUE)
+	if g.coach:
+		put.call("ride", e - Vector2(110, 120) * u, 58.0 * u, "logout", Ui.YELLOW if g.coach.open() else Ui.BLUE, "Descendre")
+		put.call("cam", Vector2(e.x - 130, s.position.y + 46), 34.0, "videocam", Color(Ui.NIGHT, 0.85))
 	elif g.ride:
 		put.call("gas", e - Vector2(96, 150) * u, 66.0 * u, "keyboard_double_arrow_up", Ui.GREEN)
 		put.call("brake", e - Vector2(244, 104) * u, 58.0 * u, "do_not_disturb_on", Ui.RED)
@@ -75,9 +74,14 @@ func _layout() -> void:
 		put.call("horn", e - Vector2(262, 236) * u, 38.0 * u, "campaign", Ui.BLUE)
 		put.call("cam", Vector2(e.x - 130, s.position.y + 46), 34.0, "videocam", Color(Ui.NIGHT, 0.85))
 		put.call("ride", e - Vector2(80, 290) * u, 40.0 * u, "logout", Ui.BLUE)
-		if not g.hud.prompt.is_empty():
-			put.call("act", e - Vector2(180, 340) * u, 46.0 * u, g.hud.prompt.icon, Ui.YELLOW, g.hud.prompt.label)
+	elif g.hero.flying:
+		put.call("up", e - Vector2(90, 220) * u, 52.0 * u, "arrow_upward", Ui.BLUE)
+		put.call("down", e - Vector2(90, 96) * u, 52.0 * u, "arrow_downward", Ui.BLUE)
+		put.call("fast", e - Vector2(216, 96) * u, 46.0 * u, "speed", Ui.GREEN, "%d/%d" % [g.hero.gear + 1, Hero.FLY.size()])
+		put.call("fly", e - Vector2(216, 220) * u, 42.0 * u, "directions_walk", Ui.YELLOW, "Se poser")
+		put.call("cam", Vector2(e.x - 130, s.position.y + 46), 34.0, "videocam", Color(Ui.NIGHT, 0.85))
 	else:
+		put.call("fly", e - Vector2(326, 66) * u, 40.0 * u, "keyboard_double_arrow_up", Ui.GREEN, "Voler")
 		put.call("jump", e - Vector2(96, 104) * u, 52.0 * u, "arrow_upward", Ui.BLUE)
 		put.call("run", e - Vector2(220, 80) * u, 44.0 * u, "directions_run", Ui.BLUE)
 		put.call("cam", Vector2(e.x - 130, s.position.y + 46), 34.0, "videocam", Color(Ui.NIGHT, 0.85))
@@ -85,7 +89,8 @@ func _layout() -> void:
 			put.call("act", e - Vector2(170, 218) * u, 62.0 * u, g.hud.prompt.icon, Ui.YELLOW, g.hud.prompt.label)
 		if not g.hud.second.is_empty():
 			put.call("ride", e - Vector2(70, 250) * u, 44.0 * u, g.hud.second.icon, Ui.YELLOW, "")
-	put.call("book", Vector2(e.x - 214, s.position.y + 46), 34.0, "menu_book", Color(Ui.NIGHT, 0.85))
+	put.call("map", Vector2(e.x - 298, s.position.y + 46), 34.0, "map", Color(Ui.NIGHT, 0.85))
+	put.call("book", Vector2(e.x - 214, s.position.y + 46), 34.0, "construction", Color(Ui.NIGHT, 0.85))
 	knobs = knobs.filter(func(k: Knob) -> bool: return k.id in want)
 
 
@@ -111,7 +116,7 @@ func _down(i: int, p: Vector2) -> void:
 			k.held = true
 			_press(k)
 			return
-	if g.mode == Game.PLAY and g.hud.on_map(p):              # toucher la mini-carte ouvre la grande
+	if g.hud.on_map(p):              # toucher la mini-carte ouvre la grande
 		g.controls.hit("map")
 		return
 	if p.x < root.size.x * 0.44 and p.y > root.size.y * 0.32 and stick < 0:
@@ -137,10 +142,8 @@ func _press(k: Knob) -> void:
 	if Prefs.vibrate and OS.has_feature("mobile"):
 		Input.vibrate_handheld(12, 0.3)
 	match k.id:
-		"jump", "act", "cam", "ride", "pause", "book": g.controls.hit(k.id)
+		"jump", "act", "cam", "ride", "pause", "book", "map", "fly", "fast": g.controls.hit(k.id)
 		"run": run = not run
-		"shoot": g.controls.hit("act")
-		"quit": g.controls.hit("ride")
 
 
 func release() -> void:
@@ -163,7 +166,7 @@ func tick(_dt: float) -> void:
 	if not shown():
 		if stick >= 0 or look >= 0:
 			release()
-		c.t_move = Vector2.ZERO; c.t_gas = 0.0; c.t_brake = 0.0; c.t_steer = 0.0; c.t_hand = false; c.t_sprint = false; c.t_horn = false
+		c.t_move = Vector2.ZERO; c.t_gas = 0.0; c.t_brake = 0.0; c.t_steer = 0.0; c.t_hand = false; c.t_sprint = false; c.t_horn = false; c.t_lift = 0.0
 		return
 	_layout()
 	var m := Vector2.ZERO
@@ -183,7 +186,7 @@ func tick(_dt: float) -> void:
 		if m == Vector2.ZERO:
 			run = false
 	c.t_sprint = run and m.length() > 0.5
-	c.t_gas = 0.0; c.t_brake = 0.0; c.t_hand = false; c.t_horn = false
+	c.t_gas = 0.0; c.t_brake = 0.0; c.t_hand = false; c.t_horn = false; c.t_lift = 0.0
 	for k in knobs:
 		k.on = k.id == "run" and run
 		if k.held:
@@ -192,11 +195,19 @@ func tick(_dt: float) -> void:
 				"brake": c.t_brake = 1.0
 				"hand": c.t_hand = true
 				"horn": c.t_horn = true
+				"up": c.t_lift = 1.0
+				"down": c.t_lift = -1.0
 	root.queue_redraw()
 
 
 func _draw() -> void:
 	var u := Prefs.buttons
+	if g.coach == null:
+		_stick(u)
+	_knobs()
+
+
+func _stick(u: float) -> void:
 	var c := origin if stick >= 0 else _home()
 	var a := 0.85 if stick >= 0 else 0.45
 	root.draw_circle(c, REACH * u, Color(Ui.NIGHT, 0.32 * a), true, -1.0, true)
@@ -210,6 +221,9 @@ func _draw() -> void:
 	if g.ride and stick < 0:
 		g.hud._icon(root, c + Vector2(-70, 14) * u, "chevron_left", int(34 * u), Color(Ui.CREAM, 0.7), 0)
 		g.hud._icon(root, c + Vector2(38, 14) * u, "chevron_right", int(34 * u), Color(Ui.CREAM, 0.7), 0)
+
+
+func _knobs() -> void:
 	for q in knobs:
 		var col := q.color
 		var r := q.r * (0.92 if q.held else 1.0)

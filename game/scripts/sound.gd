@@ -174,7 +174,7 @@ func _process(dt: float) -> void:
 func street(dt: float) -> void:
 	var w := g.world
 	var p := g.at()
-	var inside := g.room != ""
+	var inside := false
 	var near := 0.0
 	for c in w.traffic.cars:
 		var d := c.xf.origin.distance_to(p)

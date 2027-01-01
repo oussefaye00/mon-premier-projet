@@ -5,11 +5,11 @@ extends Node
 const KEYS := {
 	up = [KEY_W, KEY_UP], down = [KEY_S, KEY_DOWN], left = [KEY_A, KEY_LEFT], right = [KEY_D, KEY_RIGHT],
 	sprint = [KEY_SHIFT], jump = [KEY_SPACE], act = [KEY_E, KEY_ENTER], ride = [KEY_F], cam = [KEY_C], map = [KEY_M], book = [KEY_TAB, KEY_B],
-	pause = [KEY_ESCAPE, KEY_P], horn = [KEY_H], brake = [KEY_SPACE], walk = [KEY_ALT],
+	pause = [KEY_ESCAPE, KEY_P], horn = [KEY_H], brake = [KEY_SPACE], walk = [KEY_ALT], fly = [KEY_V], sink = [KEY_X, KEY_CTRL], fast = [KEY_R],
 }
 const PAD := {
 	jump = JOY_BUTTON_A, act = JOY_BUTTON_X, ride = JOY_BUTTON_Y, cam = JOY_BUTTON_RIGHT_STICK, map = JOY_BUTTON_BACK, book = JOY_BUTTON_DPAD_UP,
-	pause = JOY_BUTTON_START, horn = JOY_BUTTON_LEFT_STICK, sprint = JOY_BUTTON_B, brake = JOY_BUTTON_RIGHT_SHOULDER,
+	pause = JOY_BUTTON_START, horn = JOY_BUTTON_LEFT_STICK, sprint = JOY_BUTTON_B, brake = JOY_BUTTON_RIGHT_SHOULDER, fly = JOY_BUTTON_DPAD_DOWN, sink = JOY_BUTTON_LEFT_SHOULDER, fast = JOY_BUTTON_DPAD_RIGHT,
 }
 var move := Vector2.ZERO            # x droite, y avant
 var look := Vector2.ZERO            # radians à appliquer cette image
@@ -19,6 +19,7 @@ var brake := 0.0
 var hand := false
 var sprint := false
 var horn := false
+var lift := 0.0                     # en vol : monter, descendre
 var touch := false                  # dernier appareil utilisé : tactile
 var gamepad := false
 var enabled := true                 # faux pendant un dialogue ou un menu
@@ -33,6 +34,7 @@ var t_brake := 0.0
 var t_hand := false
 var t_sprint := false
 var t_horn := false
+var t_lift := 0.0
 var bot := {}                       # commandes imposées par les tests automatiques
 var web := OS.has_feature("web")
 var want_mouse := false             # le jeu voudrait diriger la caméra à la souris
@@ -84,7 +86,7 @@ func _input(e: InputEvent) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_echo():
 		return
-	for a in ["jump", "act", "ride", "cam", "map", "book", "pause"]:
+	for a in ["jump", "act", "ride", "cam", "map", "book", "pause", "fly", "fast"]:
 		if e.is_action_pressed(a):
 			hit(a)
 
@@ -112,6 +114,7 @@ func clear() -> void:
 	t_hand = false
 	t_sprint = false
 	t_horn = false
+	t_lift = 0.0
 
 
 func _process(dt: float) -> void:
@@ -133,6 +136,7 @@ func _process(dt: float) -> void:
 	t_look = Vector2.ZERO
 	sprint = Input.is_action_pressed("sprint") or t_sprint
 	horn = Input.is_action_pressed("horn") or t_horn
+	lift = clampf((1.0 if Input.is_action_pressed("jump") else 0.0) - (1.0 if Input.is_action_pressed("sink") else 0.0) + t_lift, -1.0, 1.0)
 	hand = Input.is_action_pressed("brake") or t_hand
 	steer = clampf(Input.get_axis("left", "right") + (js.x if absf(js.x) > 0.12 else 0.0) + t_steer, -1.0, 1.0)
 	gas = clampf(maxf(Input.get_action_strength("up"), maxf(Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT), t_gas)), 0.0, 1.0)
@@ -140,13 +144,13 @@ func _process(dt: float) -> void:
 	for k: String in bot:
 		set(k, bot[k])
 	if not enabled:
-		move = Vector2.ZERO; look = Vector2.ZERO; steer = 0.0; gas = 0.0; brake = 0.0; sprint = false; horn = false; hand = false
+		move = Vector2.ZERO; look = Vector2.ZERO; steer = 0.0; gas = 0.0; brake = 0.0; sprint = false; horn = false; hand = false; lift = 0.0
 
 
 ## Nom de la touche à montrer selon l'appareil.
 func key(a: String) -> String:
 	if gamepad:
-		return {jump = "A", act = "X", ride = "Y", cam = "R3", map = "BACK", book = "↑", pause = "START", horn = "L3", sprint = "B", brake = "RB"}.get(a, "")
+		return {jump = "A", act = "X", ride = "Y", cam = "R3", map = "BACK", book = "↑", pause = "START", horn = "L3", sprint = "B", brake = "RB", fly = "↓", sink = "LB", fast = "→"}.get(a, "")
 	var k: int = KEYS[a][0]
 	var shown: int = _seen.get(k, k)
 	if k != KEY_M and not _seen.has(k):

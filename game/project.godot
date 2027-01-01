@@ -78,3 +78,11 @@ g_sky_dn={
 "type": "vec3",
 "value": Vector3(0.44, 0.38, 0.3)
 }
+g_lampmap={
+"type": "sampler2D",
+"value": "res://assets/region/noir.png"
+}
+g_lamprect={
+"type": "vec4",
+"value": Vector4(0, 0, 480, 480)
+}
