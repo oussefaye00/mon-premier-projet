@@ -41,6 +41,7 @@ L'application porte une signature d'essai ; une vraie clé sera nécessaire pour
 | Document | Contenu |
 |---|---|
 | [Architecture](docs/04-architecture.md) | Choix du moteur, la région, budgets, essais |
+| [Audit et proposition d'architecture](docs/07-audit-et-architecture.md) | État du projet, choix du moteur, étapes à valider |
 | [Références géographiques](docs/02-references-geographiques.md) | Données et fiabilité |
 | [Licences](docs/LICENCES.md) | Attributions obligatoires |
 | [Recherche](docs/01-recherche.md), [conception](docs/03-gdd.md), [plan](docs/05-plan.md), [coûts](docs/06-budget.md) | Études de la version 0.1, avec l'histoire, abandonnée depuis |
