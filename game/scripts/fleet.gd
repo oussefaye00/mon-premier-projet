@@ -75,7 +75,7 @@ func _multi(mesh: Mesh, cap: int) -> MultiMesh:
 	mm.mesh = mesh
 	mm.instance_count = cap
 	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-1200, -60, -1200), Vector3(2400, 200, 2400))
+	mm.custom_aabb = AABB(Vector3(-40000, -60, -40000), Vector3(80000, 600, 80000))
 	return mm
 
 

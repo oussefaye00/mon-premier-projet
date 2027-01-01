@@ -264,6 +264,7 @@ func pause() -> void:
 	o.add_child(Ui.button("Masquer l'interface", func() -> void:
 		close_all()
 		g.hud.hidden = true
+		g.controls.took("tap")
 		g.hud.tip("Touche l'écran ou Échap pour la remettre.", "photo_camera", 3.0), "Blue", "photo_camera"))
 	var s := Ui.button("Enregistrer ma visite", func() -> void: pass, "Blue", "save")
 	s.pressed.connect(func() -> void:

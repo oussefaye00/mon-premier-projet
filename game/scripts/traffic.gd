@@ -62,6 +62,8 @@ var busy := {}                     # passage piéton -> nombre de personnes enga
 var link_hits := {}                # passage piéton -> [[voie, distance], ...]
 var stops_on := {}                 # voie -> [[distance, arrêt], ...]
 var mine: Array = []               # mouvements de carrefour réservés au joueur
+var others: Array = []             # bus du BRT proches, même forme
+var _all: Array = []
 var obstacles: Array = []          # [position, rayon, vitesse] : joueur à pied, véhicule du joueur
 var rng := RandomNumberGenerator.new()
 var paused := false
@@ -292,7 +294,7 @@ func populate(near := 25.0, far := 210.0, out_of_sight := false) -> void:
 
 
 func _on_player(p: Vector3, room: float) -> bool:
-	for o: Array in obstacles:
+	for o: Array in _all:
 		if (o[0] as Vector3).distance_to(p) < room + 6.0:
 			return true
 	return false
@@ -410,6 +412,7 @@ func _index() -> void:
 
 # ---------- conduite ----------
 func step(dt: float) -> void:
+	_all = obstacles + others
 	if not paused:
 		dt = minf(dt, 0.08)
 		time += dt
@@ -557,7 +560,7 @@ func _drive(c: Car, dt: float) -> void:
 						lead = o.v
 						c.why = "file"
 	# le joueur, à pied ou au volant : contrôle le long de la trajectoire
-	for o: Array in obstacles:
+	for o: Array in _all:
 		var p: Vector3 = o[0]
 		var rad: float = o[1]
 		if p.distance_squared_to(c.xf.origin) < 1600.0:
@@ -828,7 +831,7 @@ func _open_way(c: Car, sh: float) -> bool:
 		var t := roads.dir(l, minf(s, roads.lane_len[l]))
 		var k := move_toward(c.shift, sh, d * 0.42)
 		q += Vector3(-t.z, 0, t.x) * k
-		for o: Array in obstacles:
+		for o: Array in _all:
 			var p: Vector3 = o[0]
 			var side: float = c.w * 0.5 + o[1] + 0.1
 			if absf(p.y - q.y) < 3.0 and Vector2(q.x - p.x, q.z - p.z).length_squared() < side * side and (inv * p).z > c.wb * 0.5 + c.fo - 0.1:

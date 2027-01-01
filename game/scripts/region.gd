@@ -747,7 +747,7 @@ func nearest_street(p: Vector3, reach := 300.0, named := false, main_ := false) 
 						var ab := b - a
 						var q := a + ab * clampf((Vector3(p.x, 0, p.z) - a).dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
 						var l: float = Vector2(q.x - p.x, q.z - p.z).length() + (COMFORT[s[1]] if main_ else 0.0)
-						if l < reach:
+						if l < reach and not (main_ and h(q.x, q.z) < 0.4):
 							reach = l
 							best = {pos = q, dir = ab.normalized(), d = l, name = s[4], w = s[3], cls = s[1]}
 	return best

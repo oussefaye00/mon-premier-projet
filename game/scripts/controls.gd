@@ -71,6 +71,7 @@ func _input(e: InputEvent) -> void:
 	elif web and want_mouse and e is InputEventMouseButton and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED             # un navigateur ne l'accepte que pendant un clic
 	if e is InputEventScreenTouch and e.pressed:
+		_hit["tap"] = true
 		touch = true
 		gamepad = false
 	elif e is InputEventKey:

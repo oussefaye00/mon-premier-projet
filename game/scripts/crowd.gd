@@ -116,7 +116,7 @@ func _ready() -> void:
 			mm.mesh = [data.lod0, data.lod1, data.lod2][l][k]
 			mm.instance_count = CAPS[l]
 			mm.visible_instance_count = 0
-			mm.custom_aabb = AABB(Vector3(-1200, -60, -1200), Vector3(2400, 200, 2400))
+			mm.custom_aabb = AABB(Vector3(-40000, -60, -40000), Vector3(80000, 600, 80000))
 			var n := MultiMeshInstance3D.new()
 			n.multimesh = mm
 			n.material_override = full if l < 2 else far
@@ -195,7 +195,7 @@ func _simple(mesh: Mesh, m: Material, cap: int) -> MultiMeshInstance3D:
 	mm.mesh = mesh
 	mm.instance_count = cap
 	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-1200, -60, -1200), Vector3(2400, 200, 2400))
+	mm.custom_aabb = AABB(Vector3(-40000, -60, -40000), Vector3(80000, 600, 80000))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
@@ -568,7 +568,7 @@ func populate(first := false) -> void:
 	var tries := 0
 	while alive < w and tries < (200 if first else 6):
 		tries += 1
-		if _spawn(4.0 if first else 14.0, 72.0, not first):
+		if _spawn(4.0 if first else 14.0, 72.0 if tries % 2 == 0 else 42.0, not first):
 			alive += 1
 
 

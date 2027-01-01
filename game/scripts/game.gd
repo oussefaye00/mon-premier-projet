@@ -282,6 +282,7 @@ func drop_at(p: Vector3, yaw: float, lift := 0.0) -> void:
 	else:
 		hero.fly(false)
 		var q := world.stand(p)
+		yaw = _free(q, yaw)
 		hero.teleport(q, yaw)
 		_safe = q
 	release()
@@ -308,7 +309,9 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 	elif not world.lines.platform(nm).is_empty():
 		var q := world.lines.platform(nm)
 		await drop_at(q[0], q[1])
-		hero.teleport(q[0], q[1])
+		var turned := _free(q[0], q[1])
+		hero.teleport(q[0], turned)
+		rig.yaw = wrapf(turned + PI, -PI, PI)
 		rig.cut()
 	elif view.is_finite():                                         # un point de vue choisi, face au monument
 		await drop_at(Vector3(view.x, world.region.h(view.x, view.z), view.z), atan2(p.x - view.x, p.z - view.z))
@@ -321,13 +324,35 @@ func travel(p: Vector3, nm := "", lift := 0.0) -> void:
 			if side.dot(p - s.pos) < 0.0:
 				side = -side
 			var q: Vector3 = s.pos + side * (s.w * 0.5 + (1.1 if s.cls < 9 else 0.0))
-			await drop_at(Vector3(q.x, world.region.h(q.x, q.z), q.z), atan2(p.x - q.x, p.z - q.z) if s.d > 2.0 and s.d < 45.0 else atan2(s.dir.x, s.dir.z))
+			await drop_at(Vector3(q.x, world.region.h(q.x, q.z), q.z), atan2(p.x - q.x, p.z - q.z) if s.d > 2.0 and s.d < 45.0 and Places.nearest(p, ["quartier", "commune"], 3.0).is_empty() else _down(q, s.dir))
 	mode = PLAY
 	_busy = false
 	if nm != "":
 		hud.announce(nm, where(at()), Ui.YELLOW, 3.5)
 	save()
 	await fade_in(0.5)
+
+
+## L'orientation voulue, ou la plus proche qui ne colle pas le nez au mur.
+func _free(q: Vector3, yaw: float) -> float:
+	for k: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, PI]:
+		var a := q + Vector3(0, 1.2, 0)
+		var r := PhysicsRayQueryParameters3D.create(a, a + Vector3(sin(yaw + k), 0, cos(yaw + k)) * 2.6, 1)
+		if world.get_world_3d().direct_space_state.intersect_ray(r).is_empty():
+			return yaw + k
+	return yaw
+
+
+## Regarder le long de la rue, du côté le plus dégagé.
+func _down(q: Vector3, d: Vector3) -> float:
+	var a := Vector3(q.x, world.region.h(q.x, q.z) + 1.7, q.z)
+	var run := [0.0, 0.0]
+	for i in 2:
+		for k: float in [0.0, 0.12, -0.12]:
+			var r := PhysicsRayQueryParameters3D.create(a, a + d.rotated(Vector3.UP, k) * (90.0 if i == 0 else -90.0), 1)
+			var h := world.get_world_3d().direct_space_state.intersect_ray(r)
+			run[i] += a.distance_to(h.position) if h else 90.0
+	return atan2(d.x, d.z) if run[0] >= run[1] else atan2(-d.x, -d.z)
 
 
 func where(p: Vector3) -> String:
@@ -752,6 +777,7 @@ func _play(dt: float) -> void:
 func _surround(p: Vector3, v: Vector3) -> void:
 	var t := world.traffic
 	t.obstacles.clear()
+	t.others = world.lines.obstacles(p, 130.0)
 	t.mine = []
 	world.crowd.car = {}
 	world.crowd.hero = Vector3.INF
@@ -837,7 +863,7 @@ func _inputs() -> void:
 		for a: String in ["act", "ride", "jump", "fly", "fast", "cam"]:
 			controls.took(a)
 		return
-	if hud.hidden and (controls.took("pause") or controls.took("book") or controls.took("map")):      # interface masquée : on la remet d'abord
+	if hud.hidden and (controls.took("pause") or controls.took("book") or controls.took("map") or controls.took("tap")):      # interface masquée : on la remet d'abord
 		hud.hidden = false
 		return
 	if controls.took("pause"):

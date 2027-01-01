@@ -170,6 +170,9 @@ func _process(dt: float) -> void:
 		_music2.stop()
 
 
+var _sea := 0.0
+var _sea_t := 0.0
+
 ## Ambiance du lieu : foule, circulation, mer, oiseaux, grillons, pluie, intérieur.
 func street(dt: float) -> void:
 	var w := g.world
@@ -192,8 +195,19 @@ func street(dt: float) -> void:
 	loop("oiseaux", (0.0 if w.light.rain > 0.3 else 0.20 * day) * k, dt)
 	loop("grillons", 0.22 * w.light.night * (1.0 - w.light.rain) * k, dt)
 	loop("pluie", w.light.rain * 0.65 * (0.5 if inside else 1.0), dt)
-	var sea := clampf(1.0 - (minf(absf(p.x - 640.0), absf(p.z + 620.0))) / 380.0, 0.0, 1.0)
-	loop("mer", sea * 0.28 * k, dt)
+	_sea_t -= dt
+	if _sea_t <= 0.0:                      # où est l'eau ? on sonde le terrain autour de soi
+		_sea_t = 1.0
+		_sea = 0.0
+		for r: float in [320.0, 200.0, 110.0, 40.0]:
+			var wet := 0
+			for i in 8:
+				if w.region.h(p.x + sin(i * PI / 4.0) * r, p.z + cos(i * PI / 4.0) * r) < 0.05:
+					wet += 1
+			if wet > 1:
+				_sea = maxf(_sea, (1.0 - r / 400.0) * clampf(wet / 3.0, 0.0, 1.0))
+		_sea *= clampf(1.0 - (p.y - 20.0) / 120.0, 0.0, 1.0)
+	loop("mer", _sea * 0.28 * k, dt)
 	loop("piece", 0.16 if inside else 0.0, dt)
 
 
