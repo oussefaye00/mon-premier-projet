@@ -48,13 +48,32 @@ Dans les données, « Almadies » est un arrondissement qui **contient** Ouakam,
 | Monument | Ce qui existe | Modèle 3D trouvé ailleurs |
 |---|---|---|
 | Palais de la République | Interprétation simplifiée | Aucun trouvé |
-| Monument de la Renaissance | **1 112 triangles, silhouette très sommaire : à refaire** | Aucun trouvé. Œuvre protégée, accord nécessaire |
+| Monument de la Renaissance | **1 112 triangles, silhouette très sommaire : à refaire** | Trois pistes ci-dessous. Œuvre protégée, accord nécessaire |
 | Grande Mosquée | Interprétation, 5 746 triangles | Aucun trouvé |
 | Massalikoul Djinane | Interprétation, 13 608 triangles | [CGTrader, 18 $](https://cgtrader.com/3d-print-models/miniatures/architecture/massalikoul-djinane-mosque-dakar), licence sans redevance, prévu pour l'impression 3D. Fidélité et poids à contrôler avant achat |
 | Gare de Dakar | Interprétation, emprise réelle | Aucun trouvé |
 | Place de l'Indépendance | Tracé réel, façades interprétées | Aucun trouvé |
 
-Recherche faite sur le web le 1er janvier 2027, sans accès direct à Sketchfab : elle n'est pas exhaustive. Rien n'a été téléchargé ni acheté.
+### Modèles de Dakar trouvés sur Sketchfab
+
+Licence lue sur chaque fiche le 1er janvier 2027. **Rien n'a été téléchargé**, et les aperçus n'ont pas pu être vus d'ici : la ressemblance reste à juger.
+
+| Modèle | Auteur | Triangles | Licence | Avis |
+|---|---|--:|---|---|
+| [Monument de la Renaissance](https://sketchfab.com/3d-models/monument-renaissance-africaine-dakar-c22a9b6705ea4f71989a4ce879a271d2) | gamehubgamehubsenegal | 2 385 564 | CC Attribution | À alléger environ 80 fois |
+| [Statue de la Renaissance](https://sketchfab.com/3d-models/statut-de-la-rennaissance-senegal-e7bb88baecbd4f0d9975d949fba5c505) | dobidomb | 682 263 | CC Attribution | À alléger environ 20 fois |
+| [African Renaissance Monument Statue](https://sketchfab.com/3d-models/african-renaissance-monument-statue-18cca2596b194a18b6bd7d62d20cf03f) | arshad irfan | 552 931 | Standard (payant) | En réserve |
+| [Massalikoul Djinane](https://sketchfab.com/3d-models/massalikoul-djinane-dakar-cea67afa3c6443d282ad2551c8c7cade) | JK3Dstudios | 637 620 | Aucune affichée | Inutilisable sans accord |
+| [Car rapide](https://sketchfab.com/3d-models/car-rapide-68e660b63471458885fe4fca26615757) | gamehubgamehubsenegal | 23 222 | CC Attribution | **Poids idéal** |
+| [Car rapide (jouet)](https://sketchfab.com/3d-models/car-rapide-3744c62bd5a04b2d94c10cc413bf7f08) | armand_81 | 73 198 | CC Attribution | Jouet numérisé |
+| [Car rapide Senegal](https://sketchfab.com/3d-models/car-rapide-senegal-8a9c951ee4064f8bb36bf5285903d04b) | Muhammad-ngom | 428 220 | CC Attribution | À alléger |
+| [Taxi sénégalais](https://sketchfab.com/3d-models/taxi-senegal-abb486478e344e59932ee2607c8a5224) | gamehubgamehubsenegal | 19 280 | CC Attribution | **Poids idéal** |
+| [Maison des Esclaves](https://sketchfab.com/3d-models/house-of-slaves-ile-de-goree-senegal-e9380cc81f77454c98a7bef4f1f9afb6) | Zamani Project-UCT | 2 520 260 | Aucune affichée | Relevé laser réel, accord à demander |
+
+- **CC Attribution** : usage permis, même commercial, en citant l'auteur. Il faut vérifier que l'auteur est bien le créateur du modèle.
+- Cette licence couvre le **modèle**, pas le monument : l'accord pour la statue de la Renaissance reste nécessaire.
+- Le téléchargement demande un compte Sketchfab. C'est à toi de le faire, puis de m'envoyer les fichiers.
+- Aucun résultat pour le Palais, la Grande Mosquée et la gare.
 
 ### Problèmes techniques
 
@@ -75,7 +94,7 @@ Changer de moteur garde la carte, les textures, les sons et les modèles, après
 | Conduite, circulation, passants, interface | Déjà en place | À réécrire |
 | Magasin de modèles et d'outils | Plus petit | **Beaucoup plus grand** |
 | Ce qu'il te faut | Un téléphone | **Un ordinateur avec Unity et un compte** |
-| Essais faits par Claude | Possibles | **Impossibles aujourd'hui** : Unity n'est pas installé et ses sites sont bloqués ici. La licence Personal s'active en se connectant au [Unity Hub](https://docs.unity3d.com/Manual/ManagingYourUnityLicense.html), pas par [activation manuelle](https://docs.unity3d.com/Manual/ManualActivationCmdWin.html) |
+| Essais faits par Claude | Possibles | **Impossibles aujourd'hui** : Unity n'est pas installé ici et demande ta connexion. La licence Personal s'active en se connectant au [Unity Hub](https://docs.unity3d.com/Manual/ManagingYourUnityLicense.html), pas par [activation manuelle](https://docs.unity3d.com/Manual/ManualActivationCmdWin.html) |
 | Prix | Gratuit | Gratuit sous [200 000 $ sur douze mois](https://unity.com/legal/editor-terms-of-service/software) |
 
 **Recommandation : rester sur Godot**, sauf si tu as un ordinateur et tiens à travailler toi-même dans Unity. Sans ordinateur, tu ne pourrais ni ouvrir ni essayer le projet Unity, et le code livré ne serait pas vérifié.
