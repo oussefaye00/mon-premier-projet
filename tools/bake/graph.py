@@ -7,6 +7,7 @@ from scipy import ndimage as nd
 from common import *
 from relief import height
 import buildings as Bd
+import halle as HA
 from buildings import look, PUB, BID, MX0, MY0, MX1, MY1, MW, MH, RES, PL, Z
 
 S = pickle.load(open(f"{OUT}/street.pkl", "rb"))
@@ -247,6 +248,19 @@ for a, q in zip(ids, keep):
     for j in np.argsort(d)[:3]:
         if d[j] < 14 and clear(q, side[j], .9, .3): plinks.append((a, int(j), seg_(q, side[j]), 3)); nb += 1; break
 print("places :", len(keep), "points,", nb, "liaisons")
+# halle du marché Kermel : deux allées circulaires, quatre portes, puis la cour jusqu'aux trottoirs
+yy, xx = np.mgrid[0:MH, 0:MW]; QX, QY = MX0 + (xx + .5) * RES - HA.KC[0], MY1 - (yy + .5) * RES - HA.KC[1]; rr = np.hypot(QX, QY); hall = rr < HA.AP - .7
+for i in HA.DOORS: d = HA.way(i); u, v = QX * d[0] + QY * d[1], np.abs(QX * d[1] - QY * d[0]); hall |= (u > HA.AP - 1) & (u < HA.EDGE + 4) & (v < 1.9)
+DH2 = nd.distance_transform_edt((hall | (((BID == 0) & np.isin(PUB, (2, 3, 5))) & (rr > HA.AP + .5))) & ~sol) * RES; wide = lambda A, B, k: (look(DH2, *(A + (B - A) * np.linspace(0, 1, 60)[:, None]).T) > k).all(); H0 = len(plinks)
+out_, in_ = [pnode(HA.KC + 15.4 * HA.way(i)) for i in range(16)], [pnode(HA.KC + 7.1 * HA.way(i)) for i in range(0, 16, 2)]
+for i in range(16): plinks.append((out_[i], out_[(i + 1) % 16], seg_(pn[out_[i]], pn[out_[(i + 1) % 16]]), 3))
+for i in range(8): plinks.append((in_[i], in_[(i + 1) % 8], seg_(pn[in_[i]], pn[in_[(i + 1) % 8]]), 3))
+gates = 0
+for i in HA.DOORS:
+    plinks.append((out_[i], in_[i // 2], seg_(pn[out_[i]], pn[in_[i // 2]]), 3)); foot = HA.KC + HA.way(i) * (HA.EDGE + HA.stairs(i)[1] + .8); f = pnode(foot); m = 12; plinks.append((out_[i], f, pn[out_[i]] + (foot - pn[out_[i]]) * np.linspace(0, 1, m)[:, None], 3)); d = np.hypot(*(side - foot).T)
+    for j in [j for j in np.argsort(d)[:40] if d[j] < 34 and wide(foot, side[j], .45)][:2]: plinks.append((f, int(j), seg_(foot, side[j]), 3)); gates += 1
+inside = {id(l) for l in plinks[H0:]}
+print("halle Kermel : dégagement mini %.2f m" % min(float(look(DH2, *np.array(l[2]).T).min()) for l in plinks[H0:]), "|", gates, "accès depuis les trottoirs")
 # garde le réseau piéton connecté principal
 par = list(range(len(pn)))
 
@@ -262,16 +276,18 @@ plinks = [l for l in plinks if root[l[0]] == main]; used = sorted({x for l in pl
 
 
 def ph(P):
-    g = look(PUB, P[:, 0], P[:, 1]); return np.where(np.isin(g, (2, 3)), SIDEWALK_H, np.where(g == 4, .22, 0.0))
+    g = look(PUB, P[:, 0], P[:, 1]); o = np.where(np.isin(g, (2, 3)), SIDEWALK_H, np.where(g == 4, .22, 0.0))
+    for i in np.flatnonzero(np.hypot(*(P - HA.KC).T) < 34): h = float(height(*P[i])); o[i] = HA.level(*P[i], h + (.1 if g[i] == 5 else o[i])) - h
+    return o
 
 
-def room(P, k):
+def room(P, k, dt=DT):
     """Place libre de chaque côté du cheminement (gauche, droite), en mètres."""
     if k in (1, 2): return [.9, .9] * len(P)
     t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; o = []
     for sg in (-1, 1):
         n = np.stack([t[:, 1], -t[:, 0]], -1) * sg; f = np.zeros(len(P)); live = np.ones(len(P), bool)
-        for d in np.arange(.15, 1.65, .15): q = P + n * d; live &= look(DT, q[:, 0], q[:, 1]) > .34; f[live] = d
+        for d in np.arange(.15, 1.65, .15): q = P + n * d; live &= look(dt, q[:, 0], q[:, 1]) > .34; f[live] = d
         o.append(nd.minimum_filter1d(f, 3, mode="nearest"))
     return np.round(np.stack(o, 1), 2).ravel().tolist()
 
@@ -287,7 +303,7 @@ out = dict(
     lanes=[dict(p=r2(xyz(l["p"])), n=l["next"], v=round(l["v"], 1), k=l["kind"], nd=nid[l["node"]], e=l["edge"], t=l.get("turn", 0), c=conf.get(i, []), ph=phase.get(i, -1), r=RANK.get(E[l["edge"]]["cls"], 1) if l["edge"] >= 0 else 0, x=int(mm(DH, *ds(l["p"]).T).min() < .8)) for i, l in enumerate(lanes)],
     nodes=[dict(p=r2(xyz(Z["nodes"][n]))[:3], d=len(node_e[n]), s=int(n in SIG)) for n in nodes],
     edges=[dict(a=nid[e["a"]], b=nid[e["b"]], p=r2(np.array(e["line"].coords)), n=e["name"] or "", w=round(e["width"], 1), o=int(e["oneway"]), r=RANK.get(e["cls"], 1)) for e in E],
-    ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[a], b=re[b], p=r2(xyz(P, ph(P))), k=k, f=room(P, k)) for a, b, P, k in plinks]),
+    ped=dict(nodes=[r2(np.append(xyz(pn[x])[0][:1], [xyz(pn[x])[0][1] + float(ph(np.array([pn[x]]))[0]), xyz(pn[x])[0][2]])) for x in used], links=[dict(a=re[l[0]], b=re[l[1]], p=r2(xyz(l[2], ph(l[2]))), k=l[3], f=room(l[2], l[3], DH2 if id(l) in inside else DT)) for l in plinks]),
     spots=[[KIND[kd], round(float(x), 2), round(float(z), 2), round(-float(y), 2), round(float(rot), 3)] for kd, x, y, z, rot, sd in S["items"] if kd in KIND],
     signals=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], r=round(s["rot"], 3), nd=nid.get(s["node"], -1), ph=-1) for s in S["signals"]],
     stops=[dict(p=[round(s["x"], 2), round(s["z"], 2), round(-s["y"], 2)], n=s["name"]) for s in S["stops"]])

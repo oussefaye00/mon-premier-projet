@@ -1,9 +1,9 @@
 // Le soleil sous OpenGL et WebGL. Godot y ajoute une lumière à ombres dans une seconde passe, en additionnant des couleurs
 // déjà codées (sRGB) : tout est délavé. On calcule donc ici ce qu'il faut ajouter pour que la somme tombe juste.
 // Vaut tant qu'un effet d'écran est actif (voir daylight.gd) : la courbe de rendu est alors appliquée après l'addition.
+global uniform vec3 g_sky_side;     // lumière du ciel sur une face verticale
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 global uniform vec4 g_sky_up;      // lumière du ciel sur une face vers le haut ; a = 1 quand le soleil porte des ombres
-global uniform vec3 g_sky_side;
 global uniform vec3 g_sky_dn;
 varying float v_sky;               // part de ciel visible, écrite par fragment()
 varying vec3 v_glow;               // lumière déjà posée par fragment() : lampadaires, fenêtres

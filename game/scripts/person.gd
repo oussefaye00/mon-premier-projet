@@ -12,6 +12,7 @@ var data: BodyData
 var outfit: BodyData
 var skel: Skeleton3D
 var meshes: Array[MeshInstance3D] = []
+var _shade: MeshInstance3D
 var mat: ShaderMaterial
 var player: AnimationPlayer
 var tree: AnimationTree
@@ -64,7 +65,16 @@ func _build(far: int) -> void:
 		skel.add_child(m)
 		m.skeleton = NodePath("..")
 		meshes.append(m)
+	if data.lods.size() > 1:
+		meshes[0].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # de près, l'ombre vient du modèle simplifié, quatre fois plus léger
+		_shade = MeshInstance3D.new()
+		_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_shade.material_override = mat
+		_shade.extra_cull_margin = 0.6
+		skel.add_child(_shade)
+		_shade.skeleton = NodePath("..")
 	if meshes.size() > 1:
+		_shade.visibility_range_end = 9.0
 		meshes[0].visibility_range_end = 9.0
 		meshes[1].visibility_range_begin = 9.0
 		meshes[1].visibility_range_end = 90.0
@@ -142,6 +152,8 @@ func wear(o: BodyData, look: Dictionary) -> void:
 	outfit = o
 	for i in meshes.size():
 		meshes[i].mesh = o.lods[mini(i, o.lods.size() - 1)]
+	if _shade:
+		_shade.mesh = o.lods[mini(1, o.lods.size() - 1)]
 	for k: String in look:
 		mat.set_shader_parameter(k, look[k])
 

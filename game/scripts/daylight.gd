@@ -173,12 +173,12 @@ func apply(_force := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.12, 0.7, night + dusk * 0.25))
 	RenderingServer.global_shader_parameter_set("g_wet", smoothstep(0.05, 0.6, rain))
 	RenderingServer.global_shader_parameter_set("g_wind", 1.0 + rain * 1.6)
+	_ambient(storm)
 	if _gl:
-		_ambient(storm)
 		env.glow_hdr_threshold = lerpf(1.15, 0.86, night)      # ici l'image est bornée à 1 : la nuit, le halo part de plus bas
 
 
-## Lumière du ciel reçue selon l'orientation, mesurée dans le jeu : sert à corriger l'addition du soleil sous OpenGL et WebGL.
+## Lumière du ciel reçue selon l'orientation, mesurée dans le jeu : corrige l'addition du soleil sous OpenGL et WebGL, et éclaire les claustras vus de l'intérieur.
 func _ambient(storm: float) -> void:
 	var k := Vector3.ONE.lerp(Vector3(0.42, 0.20, 0.17), dusk) * (1.0 - night) * lerpf(1.0, 0.45, storm)
 	var n := Vector3(0.062, 0.078, 0.163) * night

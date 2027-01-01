@@ -37,6 +37,13 @@ void person(vec2 uv, vec2 uv2, out vec3 col, out float ro, out float sp) {
 	} else if (m == 4) {
 		col = v_a * (0.65 + 0.7 * fract(sin(dot(floor(uv * 620.0), vec2(12.99, 78.23))) * 43758.5));
 		ro = 0.72;
+	} else if (m == 11) {                                // nattes collées : rangs du front vers l'arrière, raies visibles
+		float x = uv.x / 0.0125;
+		float w = abs(fract(x) - 0.5) * 2.0;
+		float tw = 0.5 + 0.5 * sin(uv.y * 760.0 + (fract(x) > 0.5 ? 2.6 : 0.0));
+		vec3 near = mix(v_a * (0.55 + 1.5 * tw * (1.0 - w * w)), mix(v_a * 0.3, v_b * 0.62, step(uv.y, -0.6)), smoothstep(0.78, 0.96, w));
+		col = mix(v_a * 1.05, near, clamp(1.6 - fwidth(x) * 2.4, 0.0, 1.0));
+		ro = 0.62;
 	} else {
 		col = v_a;
 		ro = m == 9 ? 0.12 : 0.5;

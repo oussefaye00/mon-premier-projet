@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree, ConvexHull
 from human import Human, base, region, target
 
 # matières lues par le shader des personnages
-SKIN, TOP, BOT, SHOE, HAIR, HEADW, EYE, TRIM, SOLE, PHONE, BASIN = range(11)
+SKIN, TOP, BOT, SHOE, HAIR, HEADW, EYE, TRIM, SOLE, PHONE, BASIN, BRAID = range(12)
 FING = [f"{f}_0{i}_{s}" for s in "lr" for f in ("index", "middle", "pinky", "ring", "thumb") for i in (1, 2, 3)]
 BONES = ["Root", "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [f"{b}_{s}" for s in "lr" for b in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball")] + FING
 
@@ -266,7 +266,7 @@ class Dresser:
 
     def cap(s, mat=HEADW):
         """Casquette : calotte et visière."""
-        a = s.scalp(.010, mat, -.010); c = s.J["head"]; zf = s.h.v[(s.headw > .8)][:, 2].max(); y = s.hairline(0.0) + .014; th = np.linspace(-1.05, 1.05, 9); r0, r1 = .078, .165; zc = zf - .085; V = np.concatenate([np.stack([np.sin(th) * r * .98, y - .02 * (r > .1) - .025 * np.abs(np.sin(th)) ** 2 * 1.2 + dy, zc + np.cos(th) * r * 1.02], 1) for r, dy in ((r0, 0), (r1, 0), (r0, -.006), (r1, -.006))]); t = [[i, i + 9, i + 1] for i in range(8)] + [[i + 1, i + 9, i + 10] for i in range(8)] + [[18 + i, 18 + i + 1, 27 + i] for i in range(8)] + [[18 + i + 1, 27 + i + 1, 27 + i] for i in range(8)]; W = np.zeros((36, len(BONES))); W[:, s.ix["head"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
+        a = s.scalp(.010, mat, -.010); c = s.J["head"]; zf = s.h.v[(s.headw > .8)][:, 2].max(); y = s.hairline(0.0) + .014; th = np.linspace(-1.2, 1.2, 9); zc = zf - .093; sn, cs = np.sin(th), np.cos(th); V = np.concatenate([np.stack([sn * (.074 + .006 * e), y - .016 * e * cs - .016 * sn ** 2 + dy, zc + cs * .078 + .068 * e * cs ** .55], 1) for e, dy in ((0, 0), (1, 0), (0, -.005), (1, -.005))]); t = [[i, i + 9, i + 1] for i in range(8)] + [[i + 1, i + 9, i + 10] for i in range(8)] + [[18 + i, 18 + i + 1, 27 + i] for i in range(8)] + [[18 + i + 1, 27 + i + 1, 27 + i] for i in range(8)]; W = np.zeros((36, len(BONES))); W[:, s.ix["head"]] = 1; P = Part(V, t, V[:, [0, 2]], mat, W)
         if P.n[13, 1] < 0: P.tri = P.tri[:, ::-1]; P.n = P.normals()
         return [a, P]
 

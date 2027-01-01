@@ -59,9 +59,9 @@ func _find() -> void:
 				gates.append([p, d.normalized(), 4.2])
 
 
+## Un maillage par passage : on ne dessine que les barrières proches.
 func _build() -> void:
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var box := func(x: Transform3D, size: Vector3, c: Color) -> void:
 		var m := BoxMesh.new()
 		m.size = size
@@ -75,9 +75,13 @@ func _build() -> void:
 	var red := Color("c8321f").srgb_to_linear()
 	var white := Color("f1ede2").srgb_to_linear()
 	var grey := Color("55585c").srgb_to_linear()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.8
 	for q: Array in gates:
 		var d: Vector3 = q[1]
-		var at := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), q[0] - d * 1.5)
+		var at := Transform3D.IDENTITY
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for side: float in [-1.0, 1.0]:                          # deux barrières rayées, passage central pour la circulation
 			for k in 2:
 				var o := Vector3(side * (q[2] * 0.5 + 1.0 + k * 0.05), 0, k * -1.6)
@@ -87,16 +91,14 @@ func _build() -> void:
 				for x: float in [-0.8, 0.8]:
 					box.call(at * Transform3D(Basis.IDENTITY, o + Vector3(x, 0.55, 0)), Vector3(0.06, 1.2, 0.06), grey)
 					box.call(at * Transform3D(Basis.IDENTITY, o + Vector3(x, 0.03, 0)), Vector3(0.08, 0.06, 0.6), grey)
-	if gates.is_empty():
-		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.8
-	mi.material_override = m
-	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(mi)
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = m
+		mi.visibility_range_end = 160.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		mi.transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), q[0] - d * 1.5)
+		add_child(mi)
 
 
 func tick(dt: float) -> void:

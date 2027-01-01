@@ -15,8 +15,8 @@ _lib.meshopt_simplifyWithAttributes.argtypes = [_p, _p, _z, _p, _z, _z, _p, _z, 
 _lib.meshopt_simplifySloppy.argtypes = [_p, _p, _z, _p, _z, _z, _z, _f, _p]; _lib.meshopt_simplifySloppy.restype = _z
 OUT = os.environ.get("DAKAR_CHARS", "/tmp/claude-0/s/645757009633/scratchpad/people/out")
 FOOT = [b for b in BONES if b != "Root" and b not in FING]              # os de la foule : 22, sans les doigts
-CL = {SKIN: "peau", EYE: "yeux", TOP: "tissu", BOT: "tissu", SHOE: "pieds", SOLE: "pieds", HAIR: "tete", HEADW: "tete", TRIM: "charge", BASIN: "charge", PHONE: "tel"}
-FIN = dict(visage=5600, peau=2600, tissu=4300, pieds=620, tete=620, yeux=166, tel=12); LOIN = dict(visage=1100, peau=420, tissu=1150, pieds=150, tete=170, yeux=44, tel=12)
+CL = {SKIN: "peau", EYE: "yeux", TOP: "tissu", BOT: "tissu", SHOE: "pieds", SOLE: "pieds", HAIR: "tete", BRAID: "tete", HEADW: "tete", TRIM: "charge", BASIN: "charge", PHONE: "tel"}
+FIN = dict(visage=5600, peau=2600, tissu=4300, pieds=620, tete=620, yeux=166, tel=12, charge=100); LOIN = dict(visage=1100, peau=420, tissu=1150, pieds=150, tete=170, yeux=44, tel=12, charge=40)
 FOULE = [dict(visage=900, peau=420, tissu=1150, pieds=170, tete=210, charge=520, yeux=36, tel=12), dict(visage=210, peau=110, tissu=400, pieds=56, tete=80, charge=150, yeux=14, tel=12), dict(visage=60, peau=56, tissu=130, pieds=20, tete=30, charge=70, yeux=0, tel=0)]
 
 # (nom, genre, clip source, réglages)
@@ -113,7 +113,7 @@ def one(name):
         write(f"{OUT}/{name}.dkc", M, dict(kind="foule", name=name, clips=meta, bones=np.concatenate(rows).astype("<f2"), lift=d.lift, top=float(m.v[:, 1].max()))); rep.append(max(A["slip"] for A in C.values()))
     else:
         M = {}; hero = name.startswith("hero")
-        for k, B in enumerate([FIN] if hero else [FIN, LOIN]): use, t = lod(m, B); M[f"lod{k}"] = arrays(m, use, t, d); rep.append(len(t))
+        for k, B in enumerate([FIN, LOIN]): use, t = lod(m, B); M[f"lod{k}"] = arrays(m, use, t, d); rep.append(len(t))
         ex = dict(kind="nom", name=name, rest=rest(d), top=float(m.v[:, 1].max()))
         if name in ("hero_jean",) or not hero:
             rig, C = clips(d, SETS["hero" if hero else "nom"]); L = {}; Q = []

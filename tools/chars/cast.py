@@ -12,9 +12,20 @@ def d_(**k):
     k = dict(k); k["extra"] = tuple(k.get("extra", ())) + AIR; d = Dresser(Human(**k)); d.lift = 0.0; return d
 
 
+def metre(d, L):
+    """Mètre de couturière passé autour du cou, posé sur le vêtement."""
+    from scipy.spatial import cKDTree
+    from scipy.ndimage import gaussian_filter1d as lisse
+    L = [p for p in L if p.mat[0] in (SKIN, TOP)]; V, N, W = (np.concatenate([getattr(p, k) for p in L]) for k in ("v", "n", "W")); k = cKDTree(V); y = d.J["neck_01"][1]; z = d.J["neck_01"][2]
+    h = np.array([(.066, -.34, .15), (.072, -.24, .15), (.078, -.14, .12), (.080, -.05, .08), (.074, .005, .03), (.058, .030, -.02), (.030, .042, -.055)]); P = np.concatenate([h, [(0, .045, -.065)], h[::-1] * [-1, 1, 1]]) + [0, y, z]; P[:3, 1] += .03; s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; u = np.linspace(0, s[-1], 46); P = np.column_stack([np.interp(u, s, P[:, j]) for j in range(3)])
+    for _ in range(12):
+        i = k.query(P, 6)[1]; c = V[i].mean(1); n = nrm(N[i].mean(1)); P = P + n * (.016 - ((P - c) * n).sum(1))[:, None]; P = np.column_stack([lisse(P[:, j], 1.2, mode="nearest") for j in range(3)])
+    i = k.query(P, 6)[1]; n = nrm(N[i].mean(1)); sd = nrm(np.cross(np.gradient(P, axis=0), n)) * .0085; m = len(P); q = np.array([[j, j + 1, m + j + 1, m + j] for j in range(m - 1)]); return Part(np.concatenate([P - sd, P + sd]), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), np.column_stack([np.repeat([0.0, 1.0], m), np.tile(u, 2)]), TRIM, np.concatenate([W[i].mean(1)] * 2))
+
+
 def tail(d):
     """Tresses ramenées en queue, dans le dos."""
-    c = d.J["head"]; return [d.lathe_head([(.0, .03), (.034, .02), (.040, -.01), (.030, -.05), (.034, -.10), (.030, -.17), (.018, -.24), (.0, -.265)], HAIR, np.array([0, d.top_y - .075, c[2] - .105]), .28, 1.15, .9, 10)]
+    c = d.J["head"]; return [d.lathe_head([(.0, .03), (.034, .02), (.040, -.01), (.030, -.05), (.034, -.10), (.030, -.17), (.018, -.24), (.0, -.265)], BRAID, np.array([0, d.top_y - .075, c[2] - .105]), .28, 1.15, .9, 10)]
 
 
 def foulard(d, knot=True):
@@ -67,7 +78,7 @@ CAST = {
     "ibou": (dict(male=1, age=.70, muscle=.48, weight=.66, height=.46, prop=.55, extra=(("head/head-round", .45), ("nose/nose-width1-incr", .4), ("cheek/l-cheek-volume-incr", .4), ("cheek/r-cheek-volume-incr", .4))), kopati, t_chemise),
     "coumba": (dict(male=0, age=.70, muscle=.4, weight=.76, height=.46, prop=.55, extra=(("head/head-round", .5), ("cheek/l-cheek-volume-incr", .5), ("cheek/r-cheek-volume-incr", .5))), foulard, t_grand_boubou),
     "sarr": (dict(male=1, age=.98, muscle=.36, weight=.40, height=.52, prop=.6, extra=(("head/head-oval", .5), ("nose/nose-scale-depth-incr", .3))), kopati, t_boubou),
-    "sokhna": (dict(male=0, age=.40, muscle=.45, weight=.42, height=.52, prop=.82, extra=(("head/head-oval", .4), ("mouth/mouth-scale-horiz-incr", .2))), lambda d: [d.scalp(.009)] + tail(d), t_moderne),
+    "sokhna": (dict(male=0, age=.40, muscle=.45, weight=.42, height=.52, prop=.82, extra=(("head/head-oval", .4), ("mouth/mouth-scale-horiz-incr", .2))), lambda d: [d.scalp(.009, BRAID)] + tail(d), t_moderne),
     "maimouna": (dict(male=0, age=.60, muscle=.42, weight=.55, height=.50, prop=.7, extra=(("head/head-diamond", .4), ("chin/chin-prominent-incr", .3))), foulard, t_taille_basse),
     "pape": (dict(male=1, age=.36, muscle=.45, weight=.36, height=.48, prop=.75, extra=(("head/head-triangular", .4), ("ears/l-ear-scale-incr", .3), ("ears/r-ear-scale-incr", .3))), lambda d: d.cap(), t_jean),
     # la foule
@@ -78,7 +89,7 @@ CAST = {
     "f_caftan": (dict(male=1, age=.55, muscle=.5, weight=.5, height=.52, prop=.7, extra=(("head/head-oval", .3),)), ras, t_caftan),
     "f_taille_basse": (dict(male=0, age=.45, muscle=.45, weight=.52, height=.52, prop=.75), foulard, t_taille_basse),
     "f_grand_boubou": (dict(male=0, age=.72, muscle=.4, weight=.72, height=.48, prop=.6), foulard, t_grand_boubou),
-    "f_moderne": (dict(male=0, age=.42, muscle=.45, weight=.45, height=.50, prop=.8), lambda d: [d.scalp(.009)] + tail(d), t_moderne),
+    "f_moderne": (dict(male=0, age=.42, muscle=.45, weight=.45, height=.50, prop=.8), lambda d: [d.scalp(.009, BRAID)] + tail(d), t_moderne),
     "f_voilee": (dict(male=0, age=.5, muscle=.4, weight=.55, height=.48, prop=.65), voile, t_voilee),
     "f_marchande": (dict(male=0, age=.58, muscle=.45, weight=.58, height=.50, prop=.7), lambda d: foulard(d, False) + bassine(d), t_taille_basse),
 }
@@ -86,4 +97,4 @@ NAMES = list(CAST)
 
 
 def cast(name):
-    c, h, t = CAST[name]; d = d_(**c); L = flat([t(d), d.eyes(), h(d), d.phone()]); return d, merge(L, d.lift)
+    c, h, t = CAST[name]; d = d_(**c); L = flat([t(d), d.eyes(), h(d), d.phone()]); L += [metre(d, L)] if name == "maimouna" else []; return d, merge(L, d.lift)

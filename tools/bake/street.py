@@ -282,6 +282,26 @@ for g in (list(sh.geoms) if hasattr(sh, "geoms") else [sh]):
         if inzone(*p) and PL["quay"].distance(Point(p)) > 4 and PL["beach"].distance(Point(p)) > 4:
             r = rng("roc", int(p[0] * 3), int(p[1] * 3)); q = p + r.normal(0, 2.4, 2); rocks.append((q[0], q[1], float(r.uniform(-.7, .7)), int(r.integers(1e9))))
 
+# ---------- halle du marché Kermel : étals en couronnes ----------
+# Bâtiment réel, disposition intérieure inventée. Ajouté en dernier : rien d'autre ne bouge dans la ville.
+import halle as HA
+r = rng("kermel"); PAIR = .168
+
+
+def hall_stall(a, rad, out, kinds, p):
+    d = np.array([np.sin(a), -np.cos(a)]); q = HA.KC + d * rad; f = d if out else -d
+    items.append((str(r.choice(kinds, p=p)), float(q[0]), float(q[1]), HA.FLOOR + .02, float(np.arctan2(f[1], f[0])), int(r.integers(1e9)))); solids.append((float(q[0]), float(q[1]), 1.05, 2.4))
+
+
+for i in range(HA.N):
+    a = i * 2 * np.pi / HA.N
+    if i not in HA.DOORS:
+        for g in (-1, 1): hall_stall(a + g * PAIR / 1.75, 19.2, False, ["stall_fruit", "stall_cloth", "stall_craft"], [.60, .24, .16])
+        hall_stall(a, 11.2, True, ["stall_fruit", "stall_craft"], [.75, .25])
+    if i % 4 == 2: hall_stall(a, 4.0, True, ["stall_fruit"], [1.0])
+    b = a + np.pi / HA.N; q = HA.KC + HA.POST * np.array([np.sin(b), -np.cos(b)]); solids.append((float(q[0]), float(q[1]), .24, 4.0))
+    if i % 2 == 0: q = HA.KC + HA.BULB * HA.way(i); lamps.append((float(q[0]), float(q[1]), HA.FLOOR + 5.6, .6))
+
 if __name__ == "__main__":
     import collections
     print("objets", dict(collections.Counter(i[0] for i in items)))

@@ -7,6 +7,7 @@ from relief import height
 from meshkit import Mesh, g3
 from facade_layers import F
 import buildings as Bd
+import halle as HA
 
 CREAM, WHITE, OCHRE, BRICK, GREEN, STONE = (244, 232, 206), (250, 247, 238), (206, 142, 84), (184, 92, 58), (46, 112, 88), (206, 198, 182)
 
@@ -174,28 +175,44 @@ def chambre(s, M, D, L, C):
     p = place(s, k, o, rot, M, L, C, solids=[((0, 6.5, -d / 2), (w, 14, d)), ((0, h1 / 2 - .5, 2.3), (pw, h1 + 1, 4.6))] + [((float(x), 6, 3.7), (1.1, 12, 1.1)) for x in np.linspace(-pw / 2 + 1, pw / 2 - 1, 6)] + [((0, h1 * (i + .5) / 6 - .5, 4.6 + 1.8 * (1 - i / 6)), (pw - 2, h1 / 6 + 1, 3.6 * (1 - i / 6))) for i in range(6)]); sign(D, "t_chambre", 0, h2 + .5, 4.78, 13.0, .85, rot, p); flag(D, (0, h2 + 5.0, 1.5), 5.5, rot, p)
 
 
+def blocks(C, rot, p, *boxes, faces="xXzZ"):
+    """Collisions en boîtes (centre, taille), dans le repère d'un pan."""
+    for c, sz in boxes:
+        m = Mesh(); m.box(c, sz, (0, 0, 0), faces=faces, rot=0); o = Mesh(); o.merge(m, rot, p); v, _, _, _, _, i = o.arrays(); C += list(v[i].reshape(-1, 3, 3))
+
+
 def kermel(s, M, D, L, C):
-    c = np.array(KC); R = 23.6; n = 16; k = K(); hw = 7.2; ang = np.pi / n; w = 2 * R * np.sin(ang); ap = R * np.cos(ang)
+    """Halle ronde, ouverte : quatre portes sur perron, deux allées circulaires. Intérieur : interprétation."""
+    c = HA.KC; R, n, w, ap = HA.R, HA.N, HA.W, HA.AP; k, h = K(), K(); hw = 7.2; ang = HA.ANG; z = HA.FLOOR; p = g3(c[0], c[1], z); wi = 2 * (ap - .56) * np.tan(ang); IN = (216, 206, 180)
     for i in range(n):
-        a = i * 2 * np.pi / n; o = K(); door = i % 4 == 0; o.solid((0, -1.2, -.12), (w + .12, 2.5, .5), (176, 166, 148)); door and o.solid((0, -1.2, .7), (w + 1.0, 2.44, 2.2), (176, 166, 148))      # soubassement : le terrain descend sous la rotonde
+        a = i * 2 * np.pi / n; o, q = K(), K(); door = i in HA.DOORS; at = (ap * np.sin(a), 0, ap * np.cos(a)); pw = p + np.array(at, "f4")
+        o.solid((0, -1.2, -.12), (w + .12, 2.5, .5), (176, 166, 148))      # soubassement : le terrain descend sous la rotonde
         if door:
-            pl = cut(unary_union([sbox(-w / 2, 0, w / 2, 9.4), Polygon([(-w / 2, 9.4), (0, 11.6), (w / 2, 9.4)])]), [arch(0, 4.4, 4.0, kind="fer")]); o.plate(pl, 1.4, 1.4, CREAM); o.plate(ring(0, 4.4, 4.0, .55, kind="fer"), 1.55, .2, BRICK); o.solid((0, 9.4, 1.0), (w + .6, .4, 1.6), BRICK)
-            for g in (-1, 1): o.solid((g * (w / 2 - .1), 5.2, .8), (.9, 10.4, 1.9), CREAM); o.spin([(.62, 10.4), (.4, 11.0), (.08, 12.2), (0, 12.3)], GREEN, 6, (g * (w / 2 - .1), 0, .8))
+            o.solid((0, -1.2, .7), (w + 1.0, 2.44, 2.2), (176, 166, 148)); pl = cut(unary_union([sbox(-w / 2, 0, w / 2, 9.4), Polygon([(-w / 2, 9.4), (0, 11.6), (w / 2, 9.4)])]), [arch(0, 4.4, 4.0, kind="fer")]); o.plate(pl, 1.4, 1.4, CREAM); o.plate(ring(0, 4.4, 4.0, .55, kind="fer"), 1.55, .2, BRICK); o.solid((0, 9.4, 1.0), (w + .6, .4, 1.6), BRICK); q.plate(pl, 0, .02, IN, back=True)
+            for g in (-1, 1): o.solid((g * (w / 2 - .1), 5.2, .6), (.9, 10.4, 2.4), CREAM); o.spin([(.62, 10.4), (.4, 11.0), (.08, 12.2), (0, 12.3)], GREEN, 6, (g * (w / 2 - .1), 0, .8))
+            m, run, dz = HA.stairs(i); e = 1.8; W2 = HA.WIDE / 2; H = dz / m
+            for j in range(m - 1): o.solid((0, -H * (j + 1) - .6, e + HA.TREAD * (j + .5)), (HA.WIDE, 1.2, HA.TREAD), (188, 180, 164), "xXZY")
+            blocks(C, a, pw, ((0, -1.2, .7), (w + 1.0, 2.44, 2.2)), faces="xXZY"); blocks(C, a, pw, *[((g * (1.95 + w / 2 + .2) / 2, 4, .5), (w / 2 + .2 - 1.95, 9, 2.3)) for g in (-1, 1)])
+            f = e + run + .3; V = np.array([[-W2, .02, e - .05], [W2, .02, e - .05], [W2, -dz, f], [-W2, -dz, f], [-W2, -dz - .6, e], [W2, -dz - .6, e]], "f4"); t = Mesh(); t.add(V, (0, 1, 0), [0, 0], (0, 0, 0, 0), (0, 0, 0, 0), [0, 1, 2, 0, 2, 3, 0, 3, 4, 1, 5, 2]); u = Mesh(); u.merge(t, a, pw); v, _, _, _, _, ix = u.arrays(); C += list(v[ix].reshape(-1, 3, 3))
         else:
             hs = [arch(x, 2.0, 2.7, kind="fer") for x in (-2.9, 0, 2.9)]; o.plate(cut(sbox(-w / 2, 0, w / 2, hw), hs), 0, .5, CREAM)
             for x in (-2.9, 0, 2.9): o.plate(ring(x, 2.0, 2.7, .3, kind="fer"), .08, .12, BRICK)
-            o.solid((0, 5.5, .03), (w, .35, .12), BRICK); o.solid((0, hw + .1, .1), (w + .2, .4, .8), CREAM); o.wall((-w / 2, -.5), (w / 2, -.5), 0, hw, "claustra_diamond", (3, 2), (216, 206, 180)) if i % 2 else o.wall((-w / 2, -.5), (w / 2, -.5), 0, hw, "g_epicerie" if i % 4 == 2 else "claustra_circle", (3, 1) if i % 4 == 2 else (3, 2), (216, 206, 180))
+            o.solid((0, 5.5, .03), (w, .35, .12), BRICK); o.solid((0, hw + .1, .1), (w + .2, .4, .8), CREAM); o.wall((-w / 2, -.5), (w / 2, -.5), 0, hw, "claustra_diamond", (3, 2), IN) if i % 2 else o.wall((-w / 2, -.5), (w / 2, -.5), 0, hw, "g_epicerie" if i % 4 == 2 else "claustra_circle", (3, 1) if i % 4 == 2 else (3, 2), IN)
             for x in np.linspace(-w / 2, w / 2, 8)[:-1]: o.solid((x + w / 14, hw + .55, .1), (w / 14, .5, .3), CREAM)
-        k.merge(o, a, (ap * np.sin(a), 0, ap * np.cos(a)))
-    k.spin([(R - .3, hw - .1), (13.2, 11.6)], (132, 150, 138), n * 2, lay="r_metal"); k.spin([(13.0, 11.3), (13.0, 14.2)], CREAM, n * 2, lay="claustra_grid"); k.spin([(14.0, 14.1), (13.9, 14.3), (5.0, 17.6)], (132, 150, 138), n * 2, lay="r_metal"); k.spin([(4.9, 17.4), (4.9, 19.4), (5.6, 19.4), (5.5, 19.6), (.25, 22.4), (.1, 24.2), (0, 24.3)], GREEN, 16)
-    z = s.z0; p = g3(c[0], c[1], z); M.merge(k, 0, p); L.merge(k, 0, p)
-    for i in range(n):          # collision : couronne pleine, l'intérieur du marché n'est pas encore ouvert
-        a, b = i * 2 * np.pi / n - ang, i * 2 * np.pi / n + ang; A, B = np.array([np.sin(a), -np.cos(a)]) * (R + .1), np.array([np.sin(b), -np.cos(b)]) * (R + .1); P0, P1 = c + A * [1, 1], c + B * [1, 1]
-        C += [[g3(*P0, z - 1), g3(*P1, z + 9), g3(*P1, z - 1)], [g3(*P0, z - 1), g3(*P0, z + 9), g3(*P1, z + 9)]]
+            q.wall((wi / 2, -.56), (-wi / 2, -.56), 0, 2.0, "blank", None, IN); q.wall((wi / 2, -.56), (-wi / 2, -.56), 2.0, hw, "claustra_diamond" if i % 2 else "claustra_circle", (3, 2), IN); q.solid((0, 2.0, -.6), (wi, .16, .14), BRICK, "zYy")
+            blocks(C, a, pw, ((0, 3.5, -.25), (w + .2, 10, 1.0)))
+        k.merge(o, a, at); h.merge(q, a, at)
+    k.spin([(R - .3, hw - .1), (12.9, 11.66)], (132, 150, 138), n * 2, lay="r_metal"); k.spin([(13.0, 11.3), (13.0, 14.25)], CREAM, n * 2, lay="claustra_grid"); k.spin([(14.0, 14.1), (13.9, 14.3), (5.0, 17.6)], (132, 150, 138), n * 2, lay="r_metal"); k.spin([(4.9, 17.4), (4.9, 19.4), (5.6, 19.4), (5.5, 19.6), (.25, 22.4), (.1, 24.2), (0, 24.3)], GREEN, 16)
+    # intérieur : sol, dessous des toits, lanterneau, colonnes de fonte, lampes
+    h.spin([(ap - .1, .02), (12, .02), (.01, .02)], (214, 196, 166), n * 2, lay="r_flat"); h.spin([(13.1, 11.4), (R - .5, hw - .25)], (150, 158, 146), n * 2, lay="r_metal"); h.spin([(13.0, 14.1), (13.0, 11.3)], IN, n * 2, lay="claustra_grid"); h.spin([(4.9, 17.3), (13.6, 14.05)], (150, 158, 146), n * 2, lay="r_metal"); h.spin([(4.9, 19.4), (4.9, 17.3)], IN, 16, lay="claustra_grid"); h.spin([(.01, 19.5), (5.0, 19.4)], GREEN, 16)
+    for i in range(n):
+        a = (i + .5) * 2 * np.pi / n; x, y = HA.POST * np.sin(a), HA.POST * np.cos(a); h.spin([(.26, 0), (.26, .5), (.12, .7), (.1, 9.6), (.3, 10.6), (.3, 11.5)], GREEN, 6, (x, 0, y))
+        a = i * 2 * np.pi / n; x, y = HA.BULB * np.sin(a), HA.BULB * np.cos(a)
+        if i % 2 == 0: D.tube(p + [x, 5.9, y], p + [x, 9.6, y], .015, .015, (40, 40, 42), sides=3, caps=False); D.lathe([(.34, 5.62), (.06, 5.95)], (52, 74, 66), sides=8, at=p + [x, 0, y]); D.box(p + [x, 5.6, y], (.2, .1, .2), (255, 236, 190), (2, 0, 0, 0))
+    F_ = Mesh(); F_.lathe([(ap + .1, 0), (.01, 0)], (0, 0, 0), sides=n); o = Mesh(); o.merge(F_, 0, p); v, _, _, _, _, ix = o.arrays(); C += list(v[ix].reshape(-1, 3, 3))
+    h.k = [np.column_stack([np.concatenate(h.k)[:, :3], np.full(h.count, 255)]).astype("u1")]          # drapeau « intérieur » lu par facade.gdshader
+    for m in (M, L): m.merge(k, 0, p); m.merge(h, 0, p)
     for q in (0, 1, 2, 3): sign(D, "t_kermel", 0, 8.35, ap + 1.45, 6.6, .95, q * np.pi / 2, p)
-
-
-KC = (308.6, 119.8)
 
 
 def cathedrale(s, M, D, L, C):

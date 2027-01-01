@@ -53,6 +53,7 @@ void dress(vec4 c0, vec4 c1, vec4 inst, vec4 tint, inout vec3 v, out vec3 a, out
 	else if (m == 2) { a = tx(texelFetch(palette, ivec2(16 + (sk >> 3), 2), 0).rgb); b = a * 0.6; k.y = (sk >> 3) < 4 ? 1.0 : 0.0; }
 	else if (m == 3) { a = tx(texelFetch(palette, ivec2(8 + ((f >> 5) & 7), 2), 0).rgb); b = a; }
 	else if (m == 4) { a = hr; b = hr; }
+	else if (m == 11) { a = hr; b = tx(texelFetch(palette, ivec2(sk & 7, 2), 0).rgb); }
 	else if (m == 5) { int h = pt >> 5; a = h == 0 ? k1 : k2; b = h == 0 ? k2 : k1; k.y = h == 0 ? float(pt & 15) : 5.0; }
 	else if (m == 7) { a = vec3(0.72, 0.30, 0.03); b = a; }
 	else if (m == 8) { a = vec3(0.70, 0.69, 0.66); b = a; }

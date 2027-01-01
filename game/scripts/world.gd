@@ -57,8 +57,8 @@ func set_level(l: int) -> void:
 	crowd.shadows_on = _q.shadow > 0.0
 	fleet.near_d = [16.0, 22.0, 28.0][level]
 	fleet.mid_d = [55.0, 80.0, 100.0][level]
-	fleet.far_d = [220.0, 300.0, 380.0][level]
-	crowd.near_d = [6.0, 9.0, 11.0][level]
+	fleet.far_d = [170.0, 230.0, 380.0][level]
+	crowd.near_d = [5.0, 7.5, 11.0][level]
 	crowd.mid_d = [22.0, 30.0, 38.0][level]
 	crowd.far_d = [70.0, 90.0, 110.0][level]
 	if is_inside_tree():
