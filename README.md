@@ -16,14 +16,14 @@ Images prises dans le jeu. Les rues et l'emprise des bâtiments sont réelles ; 
 
 - **L'histoire** : trois missions, de l'arrivée en gare à la première page du carnet, avec un vrai choix à la fin.
 - **La ville** : marcher, courir, sauter, entrer dans cinq lieux, saluer les passants, faire les courses, changer de tenue.
-- **La conduite** : taxi, moto et petite voiture, vue extérieure ou intérieure, au milieu d'une circulation réelle.
+- **La conduite** : taxi, moto et petite voiture, vue extérieure ou intérieure, au milieu de véhicules qui roulent vraiment.
 - **Gagner sa vie** : livraisons de café, clients du taxi, photos des monuments, services rendus dans la rue.
 - **Le reste** : carte avec itinéraire, sac, relations, sauvegarde, jour et nuit, météo, commandes tactiles.
 
 ## Ce qui n'est pas encore fait
 
 - Aucun essai sur un vrai téléphone : la fluidité reste à mesurer.
-- Un seul quartier sur la douzaine prévue, et un seul corps jouable, masculin.
+- Une seule zone sur les huit prévues, et un seul corps jouable, masculin.
 - Les cars rapides, minibus et bus circulent mais ne se conduisent pas.
 - Le wolof, les prix et les habitudes du quotidien doivent être relus par un Dakarois.
 
@@ -35,7 +35,7 @@ Images prises dans le jeu. Les rues et l'emprise des bâtiments sont réelles ; 
 | Navigateur | `tools/livraison/exporter.sh web` crée le dossier `out/web`, à publier tel quel |
 | Ordinateur | Ouvrir le dossier `game/` avec [Godot 4.8](https://godotengine.org) |
 
-Ces fichiers ne sont pas dans le dépôt : GitHub refuse les fichiers de plus de 100 Mo.
+Ces fichiers ne sont pas dans le dépôt : GitHub refuse les fichiers de plus de 100 Mo. L'application porte une signature d'essai ; une vraie clé sera nécessaire pour la publier sur Google Play.
 
 ## Documents
 
