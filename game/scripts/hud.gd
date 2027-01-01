@@ -302,8 +302,11 @@ func _bubbles(cam: Camera3D) -> void:
 		var b: Array = q[2]
 		if b.size() < 4:
 			b.append(0.0)                        # apparition progressive
-		var sz := f.get_multiline_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, 272, fs)
 		var c := cam.unproject_position(q[1])
+		if q[0] > 1.0 and (c.x < safe.position.x or c.x > safe.end.x or c.y > safe.end.y - (230.0 if g.controls.touch else 90.0)):
+			b[3] = 0.0                           # il parle hors du champ : sa bulle recouvrirait les commandes
+			continue
+		var sz := f.get_multiline_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, 272, fs)
 		var r := Rect2(c + Vector2(-sz.x * 0.5 - 13, -sz.y - 32), sz + Vector2(26, 16))
 		r.position.x = clampf(r.position.x, safe.position.x + 6, maxf(safe.end.x - r.size.x - 6, 6))
 		r.position.y = clampf(r.position.y, safe.position.y + 60, safe.end.y - 140)
