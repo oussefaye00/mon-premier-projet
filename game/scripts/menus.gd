@@ -744,7 +744,7 @@ func _tab_album(o: VBoxContainer) -> void:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		q.add_child(c)
 		var n := int(g.state.photos.get(k, 0))
-		var f := "user://photos/%s.jpg" % k
+		var f := State.home + "photos/%s.jpg" % k
 		if n > 0 and FileAccess.file_exists(f):
 			var im := Image.load_from_file(f)
 			var t := TextureRect.new()

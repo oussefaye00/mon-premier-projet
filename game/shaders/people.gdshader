@@ -21,12 +21,12 @@ void vertex() {
 	int m = int(COLOR.r * 255.0 / 16.0);
 	v_ao = COLOR.g * 255.0 / 190.0;
 	v_m = vec4(float(m), 0.0, 0.0, beard);
-	v_a = skin; v_b = hair;
-	if (m == 1) { v_a = top1; v_b = top2; v_m.yz = vec2(patterns.x, embroidery); }
-	else if (m == 2) { v_a = bot1; v_b = bot2; v_m.y = patterns.y; }
-	else if (m == 3) { v_a = shoe; }
-	else if (m == 4) { v_a = hair; }
-	else if (m == 5) { v_a = head1; v_b = head2; v_m.y = patterns.z; }
+	v_a = tx(skin); v_b = tx(hair);
+	if (m == 1) { v_a = tx(top1); v_b = tx(top2); v_m.yz = vec2(patterns.x, embroidery); }
+	else if (m == 2) { v_a = tx(bot1); v_b = tx(bot2); v_m.y = patterns.y; }
+	else if (m == 3) { v_a = tx(shoe); }
+	else if (m == 4) { v_a = tx(hair); }
+	else if (m == 5) { v_a = tx(head1); v_b = tx(head2); v_m.y = patterns.z; }
 	else if (m == 8) { v_a = vec3(0.72, 0.71, 0.68); }
 	else if (m == 9) { v_a = vec3(0.012); if (phone < 0.5) { VERTEX = vec3(0.0); } }
 	v_w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -37,7 +37,9 @@ void fragment() {
 	person(UV, UV2, col, ro, sp);
 	vec4 z = mix(vec4(1.0, 0.0, 0.0, 0.0), zone(v_w.xz), outside);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; col *= 0.55; }
-	ALBEDO = col; ROUGHNESS = mix(ro, ro * 0.75, g_wet * outside); SPECULAR = sp;
+	ALBEDO = srgb(col); ROUGHNESS = mix(ro, ro * 0.75, g_wet * outside); SPECULAR = sp;
 	AO = mix(0.6, 1.0, z.r);
-	EMISSION = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
+	OPEN_SKY(AO)
+	vec3 shine = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
+	SHINE(shine)
 }

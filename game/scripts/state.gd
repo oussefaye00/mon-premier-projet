@@ -2,7 +2,9 @@ class_name State
 extends RefCounted
 ## Tout ce qui fait une partie : argent, santé, confiance, sac, missions. Sauvegardé dans un seul fichier, avec copie de secours.
 
-const PATH := "user://partie.json"
+static var home := "user://"           # dossier de la partie, des réglages et de l'album ; les essais en prennent un autre
+static var PATH: String:
+	get: return home + "partie.json"
 const VERSION := 1
 const RANKS := ["Inconnu", "Visage connu", "Personne de parole", "Enfant du quartier"]
 const RANK_AT := [0.0, 20.0, 50.0, 85.0]

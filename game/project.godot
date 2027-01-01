@@ -65,3 +65,15 @@ g_wind={
 "type": "float",
 "value": 1.0
 }
+g_sky_up={
+"type": "vec4",
+"value": Vector4(0.7, 0.86, 1.19, 0)
+}
+g_sky_side={
+"type": "vec3",
+"value": Vector3(0.61, 0.67, 0.76)
+}
+g_sky_dn={
+"type": "vec3",
+"value": Vector3(0.44, 0.38, 0.3)
+}

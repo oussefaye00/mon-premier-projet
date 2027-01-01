@@ -4,11 +4,15 @@ extends RigidBody3D
 ## L'avant est vers +Z, la gauche vers +X.
 
 const SPEC := {
-	taxi = {mass = 1180.0, acc = 3.3, top = 27.0, grip = 1.05, lock = 0.60, hero = "taxi_hero", glass = "taxi_vitre", sound = "auto"},
-	compacte = {mass = 980.0, acc = 3.5, top = 28.0, grip = 1.08, lock = 0.63, hero = "compacte_hero", glass = "compacte_vitre", sound = "auto"},
+	taxi = {mass = 1180.0, acc = 3.3, top = 27.0, grip = 1.05, lock = 0.60, hero = "taxi_hero", glass = "taxi_vitre", sound = "auto", dash = 0.72, glace = [1.2745, 0.345, 0.911, 0.9565, 0.888]},
+	compacte = {mass = 980.0, acc = 3.5, top = 28.0, grip = 1.08, lock = 0.63, hero = "compacte_hero", glass = "compacte_vitre", sound = "auto", dash = 0.64, glace = [1.3045, 0.305, 0.885, 0.9605, 0.788]},
 	moto = {mass = 210.0, acc = 4.4, top = 24.0, grip = 1.15, lock = 0.62, hero = "moto_pilote_0", glass = "", sound = "moto"},
 }
 var model := "taxi"
+var _needles: Array = []             # compteur de vitesse, compte-tours
+var _dial := [0.0, 0.0]
+var _glace: MeshInstance3D           # rétroviseurs
+var _behind: SubViewport             # ce qu'on voit derrière, au niveau de qualité « Élevé »
 var controls: Controls
 var driving := false
 var steer := 0.0
@@ -132,6 +136,8 @@ func _make(fleet: Fleet) -> void:
 		_glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_glass.visible = false
 		add_child(_glass)
+		_needles = [_needle(0.0938, s.dash), _needle(-0.0938, s.dash)]
+		_mirrors(s.glace)
 	_lamp = SpotLight3D.new()
 	_lamp.position = Vector3(0, 0.72, d.zf + 0.55)
 	_lamp.rotation = Vector3(deg_to_rad(-6), PI, 0)
@@ -143,6 +149,74 @@ func _make(fleet: Fleet) -> void:
 	_lamp.visible = false
 	add_child(_lamp)
 	_paint()
+
+
+## Les trois rétroviseurs : le central voit toute la largeur, les deux autres chacun leur côté.
+func _mirrors(q: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# centre, demi-largeur, demi-hauteur, inclinaison, bord droit et gauche dans l'image, réglage vers la route
+	for m: Array in [[Vector3(0, q[0], q[1] - 0.002), 0.115, 0.0285, 0.0, 0.10, 0.90, -0.10], [Vector3(q[2], q[3], q[4] - 0.002), 0.080, 0.056, 0.0055, 0.57, 1.0, 0.13], [Vector3(-q[2], q[3], q[4] - 0.002), 0.080, 0.056, 0.0055, 0.0, 0.43, 0.13]]:
+		st.set_normal(Vector3(0, m[6], -1).normalized())
+		for c: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			st.set_uv(Vector2(lerpf(m[4], m[5], c.x * 0.5 + 0.5), 0.5 - c.y * 0.5))
+			st.set_uv2(c * 0.5 + Vector2(0.5, 0.5))
+			st.add_vertex((m[0] as Vector3) + Vector3(c.x * m[1], c.y * m[2], c.y * m[3]))
+	_glace = MeshInstance3D.new()
+	_glace.mesh = st.commit()
+	var mt := ShaderMaterial.new()
+	mt.shader = load("res://shaders/mirror.gdshader")
+	_glace.material_override = mt
+	_glace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glace.visible = false
+	add_child(_glace)
+
+
+func _look_back(on: bool) -> void:
+	if on and _behind == null:
+		_behind = SubViewport.new()
+		_behind.size = Vector2i(400, 120)
+		_behind.positional_shadow_atlas_size = 0
+		_behind.gui_disable_input = true
+		_behind.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var c := Camera3D.new()
+		c.fov = 20.5
+		c.near = 0.2
+		c.far = 220.0
+		c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_behind.add_child(c)
+		add_child(_behind)
+		(_glace.material_override as ShaderMaterial).set_shader_parameter("back", _behind.get_texture())
+	if _glace:
+		_glace.visible = driving
+		var mt := _glace.material_override as ShaderMaterial
+		mt.set_shader_parameter("live", 1.0 if on else 0.0)
+		if get_world_3d().environment:
+			mt.set_shader_parameter("sky", get_world_3d().environment.fog_light_color)
+	if on and Engine.get_process_frames() % 2 == 0:              # une image sur deux suffit à l'œil
+		(_behind.get_child(0) as Camera3D).global_transform = get_global_transform_interpolated() * Transform3D(Basis(Vector3.RIGHT, -0.035), Vector3(0, 1.32, -length * 0.5 - 0.05))
+		_behind.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Aiguille de compteur, posée sur le cadran de la planche de bord (l'inclinaison vient de tools/vehicles/build.py).
+func _needle(x: float, dash: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q: Vector2 in [Vector2(-0.012, -0.0032), Vector2(0.054, 0.0), Vector2(-0.012, 0.0032)]:
+		st.add_vertex(Vector3(q.x, q.y, 0))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var c := StandardMaterial3D.new()
+	c.albedo_color = Color("ff5a2c")
+	c.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	c.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = c
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	var n := Vector3(0, 0.4326, -0.9016)
+	m.set_meta("cadran", Transform3D(Basis(Vector3.LEFT, Vector3(0, 0.9016, 0.4326), n), Vector3(0.36 + x, 0.9343, dash - 0.0595) + n * 0.003))
+	add_child(m)
+	return m
 
 
 func place(p: Vector3, yaw: float) -> void:
@@ -376,7 +450,15 @@ func _paint() -> void:
 	_mat.set_shader_parameter("susp", Vector4(_comp[0] - 0.12, _comp[1] - 0.12, _comp[2] - 0.12, _comp[3] - 0.12))
 
 
-func inside(on: bool) -> void:
+func inside(on: bool, mirror := false) -> void:
+	_look_back(on and mirror)
+	for i in _needles.size():
+		var m: MeshInstance3D = _needles[i]
+		m.visible = on
+		if on:                                    # vitesse de 0 à 160 km/h, puis régime moteur
+			var f := absf(fwd_speed) * 3.6 / 160.0 if i == 0 else rpm * 0.85
+			_dial[i] = lerpf(_dial[i], clampf(f, 0.0, 1.0), 0.2)
+			m.transform = (m.get_meta("cadran") as Transform3D) * Transform3D(Basis(Vector3.BACK, deg_to_rad(210.0 - 240.0 * _dial[i])), Vector3.ZERO)
 	if _glass:
 		(_glass.material_override as ShaderMaterial).set_shader_parameter("inside", 1.0 if on else 0.0)
 	if driver:

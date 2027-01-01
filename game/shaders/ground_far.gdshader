@@ -20,5 +20,7 @@ void fragment() {
 	if (texture(shore, s).g < 0.5) { discard; }
 	ALBEDO = texture(tex, UV).rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = ALBEDO * LAMP * 0.22 * g_night;
+	OPEN_SKY(1.0)
+	vec3 shine = tx(ALBEDO) * LAMP * 0.22 * g_night;
+	SHINE(shine)
 }

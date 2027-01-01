@@ -24,12 +24,13 @@ void fragment() {
 	int L = int(v_k.x * 255.0 + 0.5);
 	vec2 uv = UV * SC[L];
 	vec4 a = texture(tex_a, vec3(uv, float(L)));
+	a.rgb = tx(a.rgb);
 	vec4 b = texture(tex_b, vec3(uv, float(L)));
 	vec4 z = zone(v_w.xz);
 	vec3 col = a.rgb;
 	float far = clamp(-VERTEX.z / 60.0, 0.0, 1.0);
 	if (L <= 1 || L == 5 || L == 6 || L == 9 || L == 7) {      // casse la répétition des grandes surfaces
-		vec3 c2 = texture(tex_a, vec3(uv.yx * 0.23 + 0.37, float(L))).rgb;
+		vec3 c2 = tx(texture(tex_a, vec3(uv.yx * 0.23 + 0.37, float(L))).rgb);
 		col *= mix(0.72 + 1.0 * dot(c2, vec3(0.33)) / 0.36 * 0.28, 1.0, 0.25);
 	}
 	col *= L == 11 ? COLOR.rgb : mix(vec3(1.0), COLOR.rgb, step(0.5, float(L == 4 || L == 7)));
@@ -46,11 +47,13 @@ void fragment() {
 	vec3 w = normalize(t * nm.x + bt * nm.y + n);
 	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz);
 	col *= mix(1.0, 0.55, g_wet * 0.9);
-	ALBEDO = col;
+	ALBEDO = srgb(col);
 	float ro = mix(b.z, 0.97, dust * 0.6);
 	ROUGHNESS = mix(mix(ro, ro * 0.62, g_wet), 0.06, pud);
 	SPECULAR = 0.35 + 0.3 * pud;
 	AO = z.r * b.a;
+	OPEN_SKY(AO)
 	AO_LIGHT_AFFECT = 0.15;
-	EMISSION = col * LAMP * z.g * g_night * 1.8;
+	vec3 shine = col * LAMP * z.g * g_night * 1.8;
+	SHINE(shine)
 }

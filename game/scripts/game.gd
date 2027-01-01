@@ -171,7 +171,7 @@ func _props() -> void:
 	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
-	for i in 1100:
+	for i in 1800:
 		var s := Color(r.randf(), r.randf(), r.randf(), r.randf())
 		for q: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 0), Vector2(1, 1), Vector2(-1, 1)]:
 			st.set_custom(0, s)
@@ -555,6 +555,8 @@ func _process(dt: float) -> void:
 		MENU: _menu_view(dt)
 		_: _play(dt)
 	rig.update(dt)
+	if ride:
+		ride.inside(rig.mode == Rig.CAR and rig.car_view == 2 and ride.has_cabin, world.level == 2)
 	if room == "":
 		world.draw()
 	_quality(dt)

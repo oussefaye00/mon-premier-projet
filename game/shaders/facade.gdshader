@@ -19,10 +19,11 @@ void fragment() {
 	float layer = floor(v_k.x * 255.0 + 0.5);
 	int acc = int(v_k.y * 255.0 + 0.5);
 	vec4 a = texture(tex_a, vec3(UV, layer));
+	a.rgb = tx(a.rgb);
 	vec4 b = texture(tex_b, vec3(UV, layer));
 	float wall = smoothstep(0.70, 0.92, a.a);
 	float ac = smoothstep(0.15, 0.40, a.a) * (1.0 - wall);
-	vec3 col = a.rgb * mix(mix(vec3(1.0), accents[acc], ac), COLOR.rgb, wall);
+	vec3 col = a.rgb * mix(mix(vec3(1.0), tx(accents[acc]), ac), COLOR.rgb, wall);
 	float h = COLOR.a * 25.0;
 	vec3 n = normalize(v_n);
 	vec4 z = zone(v_w.xz + n.xz * 1.8);
@@ -37,10 +38,11 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(w, 0.0)).xyz);
 	float ao = mix(z.r, 1.0, smoothstep(0.0, 15.0, h) * 0.75);
 	ao = mix(ao, 1.0, up);
-	ALBEDO = col * mix(1.0, 0.72, g_wet * up);
+	ALBEDO = srgb(col * mix(1.0, 0.72, g_wet * up));
 	ROUGHNESS = mix(b.z, b.z * 0.45, g_wet * up);
 	SPECULAR = 0.4;
 	AO = ao;
+	OPEN_SKY(AO)
 	AO_LIGHT_AFFECT = 0.25;
 	// nuit : lampadaires sur le bas des façades, fenêtres et boutiques éclairées
 	float lh = (h - 5.0) / 6.5;
@@ -50,5 +52,6 @@ void fragment() {
 	float on = shop ? step(0.22, hash1(vec2(v_k.z * 91.0, 3.0))) : step(layer == 20.0 || layer == 21.0 || layer == 22.0 ? 0.80 : 0.62, r);
 	vec3 wc = shop ? mix(vec3(1.0, 0.86, 0.66), vec3(0.80, 0.92, 1.0), step(0.6, fract(v_k.z * 37.0))) : mix(vec3(1.0, 0.70, 0.38), vec3(0.92, 0.95, 1.0), step(0.7, fract(r * 17.0)));
 	e += (a.rgb * 1.6 + 0.12) * wc * b.a * on * (shop ? 1.35 : 0.30 + 0.55 * fract(r * 53.0));
-	EMISSION = e * g_night;
+	vec3 shine = e * g_night;
+	SHINE(shine)
 }

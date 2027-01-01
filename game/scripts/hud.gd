@@ -18,6 +18,7 @@ var goal := Vector3.INF
 var goal_icon := "star"
 var goal_text := ""
 var goal_title := ""
+var _goal_rect := Rect2()
 var goal_dist := -1.0
 var gauge := {}                      # {label, icon, value, color}
 var path := PackedVector3Array()
@@ -261,7 +262,9 @@ func _draw_top() -> void:
 	_icon(top, o + Vector2(0, y + 32), ico, 26, Ui.YELLOW if ico == "sunny" else Ui.SKY)
 	_text(top, o + Vector2(34, y + 31), l.clock() + "   Jour %d" % l.day, 22, Ui.CREAM, "label", 600)
 	if street != "":
-		_text(top, safe.position + Vector2(16 + R, 14 + R * 2 + 22), street, 18, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_CENTER if street.length() < 24 else HORIZONTAL_ALIGNMENT_CENTER)
+		# centré sous la carte ; un nom long part du bord de l'écran au lieu d'en sortir
+		var long := Ui.font("label", 600).get_string_size(street, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > (R + 10) * 2.0
+		_text(top, safe.position + Vector2(6.0 if long else 16.0 + R, 14 + R * 2 + 22), street, 18, Ui.CREAM, "label", 600, HORIZONTAL_ALIGNMENT_LEFT if long else HORIZONTAL_ALIGNMENT_CENTER)
 	if Prefs.show_fps:
 		_text(top, safe.position + Vector2(20, safe.size.y - 12), "%d images/s · %s" % [Engine.get_frames_per_second(), Quality.NAMES[g.world.level]], 18, Ui.SKY)
 
@@ -337,6 +340,7 @@ static func _far(d: float) -> String:
 
 
 func _objective(vp: Vector2) -> void:
+	_goal_rect = Rect2()
 	if goal_text == "" or g.mode == Game.TALK:
 		return
 	var f := Ui.font("text", 500)
@@ -348,6 +352,7 @@ func _objective(vp: Vector2) -> void:
 	var pop := clampf(_goal_t * 3.0, 0.0, 1.0)
 	var glow := clampf(1.6 - _goal_t * 0.5, 0.0, 1.0)
 	var r := Rect2(vp.x * 0.5 - sz.x * 0.5 - 18, safe.position.y + 12 - 60 * (1.0 - ease(pop, 0.3)), sz.x + 36, sz.y + 40)
+	_goal_rect = r
 	_pill(live, r, Color(Ui.NIGHT, 0.80), 14, Color(Ui.YELLOW, glow), 3 if glow > 0.02 else 0)
 	var tw := _text(live, r.position + Vector2(18, 23), goal_title.to_upper(), 16, Ui.YELLOW, "label", 700, HORIZONTAL_ALIGNMENT_LEFT, 0)
 	if dist != "" and tw + 60 < sz.x + 10:
@@ -400,6 +405,8 @@ func _messages(vp: Vector2) -> void:
 		var t: Array = toasts[i]
 		var a := minf(clampf(t[3] * 2.5, 0.0, 1.0), clampf(t[4] * 6.0, 0.0, 1.0))
 		var w := Ui.font("label", 600).get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		if safe.end.x - w - 82 < _goal_rect.end.x and y < _goal_rect.end.y + 8:      # trop long pour tenir à côté de l'objectif : dessous
+			y = _goal_rect.end.y + 8
 		var r := Rect2(safe.end.x - w - 74 + (1.0 - a) * 40, y, w + 58, 42)
 		_pill(live, r, Color(Ui.NIGHT, 0.86 * a), 21)
 		_icon(live, r.position + Vector2(12, 32), t[1], 24, Color(t[2], a), 0)

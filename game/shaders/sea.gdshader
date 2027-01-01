@@ -30,7 +30,8 @@ void fragment() {
 	float foam = smoothstep(0.55, 0.95, wave) * smoothstep(26.0, 2.0, d) + smoothstep(3.6, 0.4, d + n1.y * 2.2);
 	foam *= smoothstep(-0.25, 0.45, n2.x + n1.y * 0.8);
 	foam += smoothstep(0.62, 0.80, n1.x * 0.6 + n3.x * 0.9) * 0.35 * fade;
-	ALBEDO = mix(col, vec3(0.86, 0.90, 0.90), clamp(foam, 0.0, 1.0) * 0.85);
+	ALBEDO = srgb(mix(col, vec3(0.86, 0.90, 0.90), clamp(foam, 0.0, 1.0) * 0.85));
 	ROUGHNESS = mix(0.07 + 0.16 * (1.0 - fade), 0.8, clamp(foam, 0.0, 1.0));
 	SPECULAR = 0.5;
+	OPEN_SKY(1.0)
 }

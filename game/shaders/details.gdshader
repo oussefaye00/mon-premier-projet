@@ -16,7 +16,7 @@ void fragment() {
 	vec3 col = COLOR.rgb;
 	vec4 z = zone(v_w.xz);
 	float ro = 0.72;
-	if (k == 1) { col *= texture(atlas, UV).rgb; }
+	if (k == 1) { col *= tx(texture(atlas, UV).rgb); }
 	else if (k == 5) {                       // tôle de conteneur, ondulée par le calcul
 		float s = sin(UV.x * 6.2832 * 22.0);
 		col *= 0.86 + 0.14 * s;
@@ -24,11 +24,13 @@ void fragment() {
 	}
 	float sp = 0.35;
 	if (k == 6) { ro = 0.46; sp = 0.5; }     // bronze patiné
-	ALBEDO = col;
+	ALBEDO = srgb(col);
 	ROUGHNESS = mix(ro, ro * 0.6, g_wet);
 	SPECULAR = sp;
 	AO = mix(0.75, 1.0, z.r);
+	OPEN_SKY(AO)
 	vec3 e = col * LAMP * z.g * 0.9;
 	if (k == 2) { e = vec3(1.0, 0.74, 0.44) * 5.0; }
-	EMISSION = e * g_night;
+	vec3 shine = e * g_night;
+	SHINE(shine)
 }

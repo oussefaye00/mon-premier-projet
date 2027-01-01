@@ -12,6 +12,13 @@ var haze := 0.35
 var cloud := 0.30
 var rain := 0.0                 # intensité actuelle
 var rain_target := 0.0
+var _gl := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var indoor := false:             # dans une pièce : pas de soleil direct ni de brume, une lumière douce et chaude
+	set(v):
+		indoor = v
+		sun.visible = not v
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if v else Environment.AMBIENT_SOURCE_SKY
+		env.fog_enabled = not v
 var cloud_target := 0.30
 var haze_target := 0.35
 var night := 0.0
@@ -154,6 +161,9 @@ func apply(_force := false) -> void:
 	env.ambient_light_sky_contribution = lerpf(1.0, 0.35, night)
 	env.ambient_light_color = Color(0.36, 0.40, 0.58)
 	env.ambient_light_energy = lerpf(1.25, 0.78, night)
+	if indoor:
+		env.ambient_light_color = Color(1.0, 0.95, 0.87).lerp(Color(1.0, 0.80, 0.58), night)
+		env.ambient_light_energy = lerpf(0.62, 0.40, night)
 	env.background_energy_multiplier = 1.0
 	var fog := Color(0.62, 0.70, 0.78).lerp(Color(0.78, 0.70, 0.58), haze)
 	fog = fog.lerp(Color(0.62, 0.40, 0.28), dusk * 0.7).lerp(Color(0.33, 0.35, 0.37), storm * 0.8).lerp(Color(0.020, 0.024, 0.040), night)
@@ -163,11 +173,27 @@ func apply(_force := false) -> void:
 	RenderingServer.global_shader_parameter_set("g_night", smoothstep(0.12, 0.7, night + dusk * 0.25))
 	RenderingServer.global_shader_parameter_set("g_wet", smoothstep(0.05, 0.6, rain))
 	RenderingServer.global_shader_parameter_set("g_wind", 1.0 + rain * 1.6)
+	if _gl:
+		_ambient(storm)
+		env.glow_hdr_threshold = lerpf(1.15, 0.86, night)      # ici l'image est bornée à 1 : la nuit, le halo part de plus bas
+
+
+## Lumière du ciel reçue selon l'orientation, mesurée dans le jeu : sert à corriger l'addition du soleil sous OpenGL et WebGL.
+func _ambient(storm: float) -> void:
+	var k := Vector3.ONE.lerp(Vector3(0.42, 0.20, 0.17), dusk) * (1.0 - night) * lerpf(1.0, 0.45, storm)
+	var n := Vector3(0.062, 0.078, 0.163) * night
+	var up := (Vector3(0.327, 0.605, 1.206) + Vector3(0.332, 0.171, -0.216) * haze + Vector3(0.718, 0.559, 0.169) * cloud) * k + n
+	var side := (Vector3(0.441, 0.577, 0.783) + Vector3(0.211, 0.081, -0.111) * haze + Vector3(0.273, 0.176, 0.058) * cloud) * k + n
+	RenderingServer.global_shader_parameter_set("g_sky_up", Vector4(up.x, up.y, up.z, 1.0 if sun.shadow_enabled and sun.visible else 0.0))
+	RenderingServer.global_shader_parameter_set("g_sky_side", side)
+	RenderingServer.global_shader_parameter_set("g_sky_dn", Vector3(0.436, 0.382, 0.298) * k + n)
 
 
 func set_quality(q: Dictionary) -> void:
 	sun.shadow_enabled = q.shadow > 0.0
 	sun.directional_shadow_max_distance = maxf(q.shadow, 20.0)
 	RenderingServer.directional_shadow_atlas_set_size(q.shadow_size, true)
+	# sous Vulkan, le filtre « très bas » laisse un grain visible : bord net, ou vraiment doux au niveau élevé
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if _gl else (RenderingServer.SHADOW_QUALITY_SOFT_LOW if q.shadow > 60.0 else RenderingServer.SHADOW_QUALITY_HARD))
 	env.glow_enabled = q.glow
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_64 if q.sky <= 64 else Sky.RADIANCE_SIZE_128

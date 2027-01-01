@@ -1,5 +1,6 @@
 shader_type sky;
 // Ciel du jour et de la nuit, avec voile de poussière (harmattan) et nuages.
+#include "res://shaders/color.gdshaderinc"
 uniform vec3 sun_dir = vec3(0.3, 0.8, 0.2);
 uniform vec3 moon_dir = vec3(-0.3, 0.6, -0.4);
 uniform float night = 0.0;
@@ -58,5 +59,5 @@ void sky() {
 		vec3 gr = mix(vec3(0.20, 0.165, 0.12) * mix(1.0, 0.25, dusk) * day * (1.0 - storm * 0.6), vec3(0.035, 0.022, 0.012), night);
 		c = mix(c, gr, smoothstep(0.02, -0.14, d.y));
 	}
-	COLOR = c;
+	COLOR = srgb(c);
 }

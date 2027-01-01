@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 // Feu tricolore : INSTANCE_CUSTOM.x = 0 rouge, 1 orange, 2 vert.
+#include "res://shaders/color.gdshaderinc"
 global uniform float g_night;
 varying flat int v_p;
 varying flat int v_s;
@@ -16,8 +17,8 @@ void fragment() {
 	if (v_p >= 2) {
 		vec3 k = v_p == 2 ? vec3(1.0, 0.06, 0.03) : (v_p == 3 ? vec3(1.0, 0.45, 0.03) : vec3(0.05, 1.0, 0.35));
 		c = k * 0.10;
-		if (v_p - 2 == v_s) { EMISSION = k * mix(2.6, 3.4, g_night); }
+		if (v_p - 2 == v_s) { EMISSION = srgb(k * mix(2.6, 3.4, g_night)); }
 	}
-	ALBEDO = c;
+	ALBEDO = srgb(c);
 	ROUGHNESS = 0.6;
 }

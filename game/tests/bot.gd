@@ -18,6 +18,9 @@ func _init() -> void:
 
 
 func _go() -> void:
+	# chaque essai a son propre dossier : il part des réglages d'origine et ne touche ni à la partie ni aux réglages du joueur
+	State.home = "user://essais/%d/" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(State.home)
 	g = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(g)
 	current_scene = g
@@ -33,7 +36,16 @@ func _go() -> void:
 	print("%s : %d vérifications, %d échec%s, %.0f s de jeu, %d blocage%s, %d choc%s" % [get_script().resource_path.get_file(), checks, fails.size(), "s" if fails.size() > 1 else "", clock / 60.0, stuck, "s" if stuck > 1 else "", hurt, "s" if hurt > 1 else ""])
 	for f in fails:
 		print("  ÉCHEC : ", f)
+	_sweep(State.home)
 	quit(0 if fails.is_empty() else 1)
+
+
+func _sweep(d: String) -> void:
+	for f in DirAccess.get_files_at(d):
+		DirAccess.remove_absolute(d + f)
+	for f in DirAccess.get_directories_at(d):
+		_sweep(d + f + "/")
+	DirAccess.remove_absolute(d)
 
 
 ## À écrire par chaque essai.

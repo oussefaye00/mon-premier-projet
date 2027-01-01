@@ -44,6 +44,7 @@ vec4 car_lights(float bits) {      // frein, phares, clignotant gauche, clignota
 
 void car_look(vec2 uv, out vec3 col, out float ro, out float sp, out vec3 em) {
 	vec4 a = texture(veh_a, uv);
+	a.rgb = tx(a.rgb);
 	vec4 b = texture(veh_b, uv);
 	col = a.rgb * mix(vec3(1.0), v_paint, a.a) * mix(0.35, 1.0, v_ao);
 	ro = clamp(0.95 - 1.3 * b.r, 0.05, 1.0);

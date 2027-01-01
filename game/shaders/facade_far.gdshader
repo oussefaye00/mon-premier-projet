@@ -16,12 +16,15 @@ void vertex() {
 void fragment() {
 	float layer = floor(v_k.x * 255.0 + 0.5);
 	vec4 a = texture(tex_a, vec3(UV, layer));
+	a.rgb = tx(a.rgb);
 	float wall = smoothstep(0.6, 0.9, a.a);
 	float ac = smoothstep(0.15, 0.40, a.a) * (1.0 - wall);
-	vec3 col = a.rgb * mix(mix(vec3(1.0), accents[int(v_k.y * 255.0 + 0.5)], ac), COLOR.rgb, wall);
-	ALBEDO = col;
+	vec3 col = a.rgb * mix(mix(vec3(1.0), tx(accents[int(v_k.y * 255.0 + 0.5)]), ac), COLOR.rgb, wall);
+	ALBEDO = srgb(col);
 	ROUGHNESS = 0.9;
 	AO = mix(0.6, 1.0, COLOR.a);
+	OPEN_SKY(AO)
 	float r = hash1(floor(UV) + v_k.yz * 255.0 + floor(COLOR.rg * 90.0));
-	EMISSION = vec3(1.0, 0.72, 0.42) * step(0.62, r) * (1.0 - wall) * 0.55 * g_night;
+	vec3 shine = vec3(1.0, 0.72, 0.42) * step(0.62, r) * (1.0 - wall) * 0.55 * g_night;
+	SHINE(shine)
 }

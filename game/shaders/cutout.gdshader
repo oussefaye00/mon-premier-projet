@@ -28,12 +28,14 @@ void fragment() {
 		vec2 dy = dFdy(u);
 		float a = t.a * (1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.22);
 		if (a < 0.5) { discard; }
-		col *= t.rgb;
+		col *= tx(t.rgb);
 	}
 	vec4 z = zone(v_w.xz);
 	NORMAL = FRONT_FACING ? NORMAL : normalize(NORMAL * vec3(0.6, 1.0, 0.6));
-	ALBEDO = col;
+	ALBEDO = srgb(col);
 	ROUGHNESS = 0.9;
 	AO = mix(0.7, 1.0, z.r);
-	EMISSION = col * LAMP * z.g * g_night * 0.6;
+	OPEN_SKY(AO)
+	vec3 shine = col * LAMP * z.g * g_night * 0.6;
+	SHINE(shine)
 }

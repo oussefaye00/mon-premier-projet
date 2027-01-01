@@ -2,7 +2,8 @@ class_name Prefs
 extends RefCounted
 ## Réglages du joueur, gardés à part de la partie.
 
-const PATH := "user://reglages.json"
+static var PATH: String:
+	get: return State.home + "reglages.json"
 static var quality := -1             # -1 automatique, sinon 0, 1, 2
 static var fps := 60
 static var music := 0.7

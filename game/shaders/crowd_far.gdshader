@@ -15,7 +15,9 @@ void vertex() {
 void fragment() {
 	vec4 z = zone(v_w.xz);
 	vec3 col = (v_m.y > 1.5 ? mix(v_a, v_b, 0.35) : v_a) * min(v_ao, 1.0);
-	ALBEDO = col; ROUGHNESS = 0.9;
+	ALBEDO = srgb(col); ROUGHNESS = 0.9;
 	AO = mix(0.6, 1.0, z.r);
-	EMISSION = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
+	OPEN_SKY(AO)
+	vec3 shine = col * (LAMP * z.g * g_night * 1.15 + vec3(0.075, 0.07, 0.062) * (1.0 - g_night));
+	SHINE(shine)
 }

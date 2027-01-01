@@ -435,6 +435,15 @@ func _tactile() -> void:
 	await frames(30)
 	check(absf(r.steer) > 0.05, "le joystick braque (%.2f)" % r.steer)
 	_touch(1, Vector2(230, 540), false)
+	await frames(20)
+	Prefs.stick_free = false                       # joystick fixe : on braque depuis son centre affiché
+	var home := g.touch._home()
+	_touch(1, home, true)
+	_slide(1, home + Vector2(-60, 0), Vector2(-60, 0))
+	await frames(30)
+	check(r.steer > 0.05, "le joystick fixe braque aussi, de l'autre côté (%.2f)" % r.steer)
+	Prefs.stick_free = true
+	_touch(1, Vector2(230, 540), false)
 	await _tap("brake", 1.5)
 	check(r.fwd_speed < 1.0, "la pédale rouge freine (%.1f km/h)" % (r.fwd_speed * 3.6))
 	view = g.rig.car_view

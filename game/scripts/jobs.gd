@@ -526,8 +526,8 @@ func shoot() -> void:
 		var im := get_viewport().get_texture().get_image()
 		if im and stars > 0:
 			im.resize(480, int(480.0 * im.get_height() / im.get_width()), Image.INTERPOLATE_LANCZOS)
-			DirAccess.make_dir_recursive_absolute("user://photos")
-			im.save_jpg("user://photos/%s.jpg" % photo.id, 0.86)
+			DirAccess.make_dir_recursive_absolute(State.home + "photos")
+			im.save_jpg(State.home + "photos/%s.jpg" % photo.id, 0.86)
 	if _finder:
 		_finder.visible = true
 		_finder.flash = 1.0

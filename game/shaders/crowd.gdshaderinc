@@ -45,13 +45,13 @@ void dress(vec4 c0, vec4 c1, vec4 inst, vec4 tint, inout vec3 v, out vec3 a, out
 	int pt = int(tint.w + 0.5);
 	ao = c1.z * 255.0 / 190.0;
 	k = vec4(float(m), 0.0, 0.0, float((f >> 1) & 3) * 0.4);
-	vec3 k1 = texelFetch(palette, ivec2(int(tint.x + 0.5), 0), 0).rgb;
-	vec3 k2 = texelFetch(palette, ivec2(int(tint.y + 0.5), 1), 0).rgb;
-	vec3 hr = texelFetch(palette, ivec2(24 + ((f >> 3) & 7), 2), 0).rgb;
-	if (m == 0) { a = texelFetch(palette, ivec2(sk & 7, 2), 0).rgb; b = hr; }
+	vec3 k1 = tx(texelFetch(palette, ivec2(int(tint.x + 0.5), 0), 0).rgb);
+	vec3 k2 = tx(texelFetch(palette, ivec2(int(tint.y + 0.5), 1), 0).rgb);
+	vec3 hr = tx(texelFetch(palette, ivec2(24 + ((f >> 3) & 7), 2), 0).rgb);
+	if (m == 0) { a = tx(texelFetch(palette, ivec2(sk & 7, 2), 0).rgb); b = hr; }
 	else if (m == 1) { a = k1; b = k2; k.yz = vec2(float(pt & 15), float((pt >> 4) & 1)); }
-	else if (m == 2) { a = texelFetch(palette, ivec2(16 + (sk >> 3), 2), 0).rgb; b = a * 0.6; k.y = (sk >> 3) < 4 ? 1.0 : 0.0; }
-	else if (m == 3) { a = texelFetch(palette, ivec2(8 + ((f >> 5) & 7), 2), 0).rgb; b = a; }
+	else if (m == 2) { a = tx(texelFetch(palette, ivec2(16 + (sk >> 3), 2), 0).rgb); b = a * 0.6; k.y = (sk >> 3) < 4 ? 1.0 : 0.0; }
+	else if (m == 3) { a = tx(texelFetch(palette, ivec2(8 + ((f >> 5) & 7), 2), 0).rgb); b = a; }
 	else if (m == 4) { a = hr; b = hr; }
 	else if (m == 5) { int h = pt >> 5; a = h == 0 ? k1 : k2; b = h == 0 ? k2 : k1; k.y = h == 0 ? float(pt & 15) : 5.0; }
 	else if (m == 7) { a = vec3(0.72, 0.30, 0.03); b = a; }

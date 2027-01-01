@@ -40,6 +40,7 @@ var entry := Vector3.ZERO
 var people := {}                     # personnages de la pièce
 var fan: Node3D
 var _mat: StandardMaterial3D
+var _plain: StandardMaterial3D
 var _lamp: OmniLight3D
 var _day: MeshInstance3D
 var _day_mat: StandardMaterial3D
@@ -58,6 +59,11 @@ func _ready() -> void:
 	_mat.vertex_color_is_srgb = true
 	_mat.roughness = 0.82
 	_mat.metallic_specular = 0.25
+	_plain = StandardMaterial3D.new()
+	_plain.vertex_color_use_as_albedo = true
+	_plain.vertex_color_is_srgb = true
+	_plain.roughness = 0.78
+	_plain.metallic_specular = 0.3
 	for id: String in PLACES:
 		var q: Array = PLACES[id]
 		var p: Vector3 = q[0]
@@ -68,12 +74,14 @@ func _ready() -> void:
 
 # ---------- petite géométrie ----------
 class Kit:
-	var st := SurfaceTool.new()
-	var white := Rect2(0, 0, 0, 0)
+	var st := SurfaceTool.new()              # faces illustrées, prises dans l'atlas du mobilier
+	var pl := SurfaceTool.new()              # faces unies
+	var n_st := 0
+	var n_pl := 0
 
 	func _init() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		white = Rect2(Vector2(1660.0 / S, 1905.0 / S), Vector2.ZERO)      # gris uni de l'atlas (128) : doublé par la couleur
+		pl.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	func uv_of(cell: String) -> Rect2:
 		var c: Array = Rooms.CELL[cell]
@@ -81,17 +89,19 @@ class Kit:
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, r := Rect2(), shade := [1.0, 1.0, 1.0, 1.0]) -> void:
 		var plain := r.size == Vector2.ZERO
+		var o := pl if plain else st
 		if plain:
-			r = white
-			col = Color(col.r * 2.0, col.g * 2.0, col.b * 2.0)
-		var n := (c - a).cross(b - a).normalized()
+			n_pl += 1
+		else:
+			n_st += 1
+		var n := (b - a).cross(c - a).normalized()
 		var p := [a, b, c, d]
 		var t := [r.position + Vector2(0, r.size.y), r.end, r.position + Vector2(r.size.x, 0), r.position]
 		for i: int in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(-n if false else n)
-			st.set_color(Color(col.r * shade[i], col.g * shade[i], col.b * shade[i]))
-			st.set_uv(t[i])
-			st.add_vertex(p[i])
+			o.set_normal(n)
+			o.set_color(Color(col.r * shade[i], col.g * shade[i], col.b * shade[i]))
+			o.set_uv(t[i])
+			o.add_vertex(p[i])
 
 	func box(at: Vector3, size: Vector3, col: Color, cell := "", yaw := 0.0, only := "") -> void:
 		var h := size * 0.5
@@ -116,10 +126,16 @@ class Kit:
 			if cap:
 				quad(p.call(a1, r1, h), p.call(a0, r1, h), at + b * Vector3(0, h, 0), at + b * Vector3(0, h, 0), col)
 
-	func done(m: Material, parent: Node3D) -> MeshInstance3D:
+	func done(parent: Node3D, m: Material, plain: Material) -> MeshInstance3D:
 		var i := MeshInstance3D.new()
-		i.mesh = st.commit()
-		i.material_override = m
+		var a := ArrayMesh.new()
+		if n_st > 0:
+			st.commit(a)
+			a.surface_set_material(a.get_surface_count() - 1, m)
+		if n_pl > 0:
+			pl.commit(a)
+			a.surface_set_material(a.get_surface_count() - 1, plain)
+		i.mesh = a
 		i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		parent.add_child(i)
 		return i
@@ -142,7 +158,7 @@ func _front(id: String, p: Vector3, yaw: float) -> void:
 	k.box(Vector3(0, 0.05, 0.28), Vector3(1.3, 0.12, 0.5), Color("a89c86"))
 	k.box(Vector3(0, 2.72, 0.12), Vector3(2.5, 0.56, 0.06), Color("3a2a20"), "sign_" + id, 0.0, "devant")
 	k.tube(Vector3(0.95, 2.18, 0.2), 0.05, 0.09, 0.14, Color("f4e3a8"), 10)
-	k.done(_mat, n)
+	k.done(n, _mat, _plain)
 	var l := OmniLight3D.new()
 	l.position = Vector3(0.6, 2.2, 0.8)
 	l.light_color = Color(1.0, 0.82, 0.55)
@@ -197,6 +213,7 @@ func enter(id: String, silent := false) -> void:
 	g.rig.pitch = -0.16
 	g.rig.foot_view = 0
 	g.rig.cut()
+	g.world.light.indoor = true
 	g.world.light.env.background_mode = Environment.BG_COLOR
 	g.world.light.env.background_color = Color("120e0b")
 	g.story.entered(id)
@@ -227,6 +244,7 @@ func leave(silent := false) -> void:
 	g.world.visible = true
 	g.limits.visible = true
 	g.world.running = true
+	g.world.light.indoor = false
 	g.world.light.env.background_mode = Environment.BG_SKY
 	for d in get_children():
 		if d.name.begins_with("Porte_"):
@@ -309,7 +327,7 @@ func _build(id: String) -> void:
 	entry = Vector3(0, HIGH + 0.02, hz - 0.95)
 	var furniture := []                          # [centre, taille] : collisions
 	call("_" + id, k, hx, hz, furniture)
-	k.done(_mat, node)
+	k.done(node, _mat, _plain)
 	# lumière du plafonnier et du jour
 	_lamp = OmniLight3D.new()
 	_lamp.position = Vector3(0, z.y - 0.45, 0.1)
@@ -371,7 +389,7 @@ func _fan(at: Vector3) -> void:
 	for i in 3:
 		var a := TAU * i / 3
 		k.box(Vector3(cos(a), 0.0, -sin(a)) * 0.38, Vector3(0.62, 0.012, 0.13), Color("ece6d6"), "", a)
-	k.done(_mat, fan)
+	k.done(fan, _mat, _plain)
 
 
 func _shelf(k: Kit, p: Vector3, w: float, h: float, rows: int, yaw := 0.0) -> void:

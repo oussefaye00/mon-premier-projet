@@ -17,9 +17,11 @@ void fragment() {
 	vec3 col; float ro; float sp; vec3 em;
 	car_look(UV, col, ro, sp, em);
 	vec4 z = zone(v_w.xz);
-	ALBEDO = col;
+	ALBEDO = srgb(col);
 	ROUGHNESS = mix(ro, ro * 0.6, g_wet);
 	SPECULAR = sp;
 	AO = mix(0.6, 1.0, z.r) * v_ao;
-	EMISSION = em + col * LAMP * z.g * g_night * 1.1 + col * v_in * mix(0.16, 0.05, g_night);
+	OPEN_SKY(AO)
+	vec3 shine = em + col * LAMP * z.g * g_night * 1.1 + col * v_in * mix(0.16, 0.05, g_night);
+	SHINE(shine)
 }
